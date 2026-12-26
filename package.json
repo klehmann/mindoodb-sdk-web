@@ -1,0 +1,33 @@
+{
+  "name": "mindoodb-web",
+  "version": "0.0.1",
+  "private": true,
+  "description": "MindooDB for browsers, an encrypted database that people share and that works offline.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "main": "./dist/web/src/index.js",
+  "types": "./dist/web/src/index.d.ts",
+  "exports": {
+    ".": "./dist/web/src/index.js",
+    "./react": "./dist/web/src/react.js",
+    "./package.json": "./package.json"
+  },
+  "imports": {
+    "#core": "./dist/web/src/core.js"
+  },
+  "files": [
+    "dist/web/src",
+    "dist/web/wasm",
+    "dist/react-native/src"
+  ],
+  "peerDependencies": {
+    "react": "*"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
+  "homepage": "https://mindoodb.com",
+  "author": "Mindoo GmbH"
+}

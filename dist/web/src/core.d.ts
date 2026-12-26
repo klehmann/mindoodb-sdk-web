@@ -1,0 +1,179 @@
+export interface SyncProgress {
+    /** Of all databases, from 0 to 1. */
+    fraction: number;
+    /** Which one it is at. */
+    database: string;
+    /** Its files, not its documents. */
+    isFiles: boolean;
+    isSending: boolean;
+    /** Transferred so far. */
+    entries: number;
+    bytes: number;
+}
+export interface SyncResult {
+    received: number;
+    sent: number;
+    /** What came goes on being there, and the next sync goes on from here. */
+    cancelled: boolean;
+}
+/** Browsers cannot reach other devices directly, so there are none. */
+export interface Device {
+    id: string;
+    name: string;
+    label: string;
+    isMine: boolean;
+    isNearby: boolean;
+}
+export interface OwnDevice {
+    id: string;
+    label: string;
+    /** What `deviceCode` says there. */
+    code: string;
+}
+export interface JoinRequest {
+    id: string;
+    name: string;
+    device: string;
+    /** To compare with what their device shows, unless `isProven`. */
+    code: string;
+    /** It came through the link of this very person. */
+    isProven: boolean;
+    /** Why it cannot be accepted. Empty if it can. */
+    problems: string[];
+}
+export declare enum Storage {
+    Encrypted = 0,
+    Plain = 1,
+    Files = 2
+}
+export declare enum Reach {
+    Everywhere = 0,
+    Network = 1,
+    Machine = 2
+}
+export declare const takesBlobs: boolean;
+export declare const newPassword: () => string;
+export declare const hasTenant: (dir: string) => Promise<boolean>;
+export declare function setStorage(_: string, storage: Storage): Promise<void>;
+export declare const askToJoin: (dir: string, link: string, name: string, password: string, device: string) => Promise<string>;
+export declare const waitingCode: (dir: string) => Promise<string | undefined>;
+/** What the worker says about an open tenant. */
+interface About {
+    handle: number;
+    id: string;
+    isAdmin: boolean;
+    code: string;
+}
+export declare const createTenant: (dir: string, label: string, name: string, password: string) => Promise<Mindoo>;
+export declare const openTenant: (dir: string, password: string) => Promise<Mindoo>;
+export declare function enter(dir: string, password: string): Promise<Mindoo | undefined>;
+export declare class Mindoo {
+    constructor(about: About);
+    private about;
+    private syncing;
+    private ask;
+    tenantId: () => string;
+    isAdmin: () => boolean;
+    deviceCode: () => string;
+    uniffiDestroy(): void;
+    label: () => Promise<string>;
+    createDoc: (db: string, fields: string) => Promise<string>;
+    doc: (db: string, id: string) => Promise<string | undefined>;
+    updateDoc: (db: string, id: string, fields: string) => Promise<void>;
+    changeDoc: (db: string, id: string, update: string) => Promise<void>;
+    editDoc: (db: string, id: string, steps: string, since?: string) => Promise<void>;
+    text: (db: string, id: string, field: string) => Promise<string | undefined>;
+    deleteDoc: (db: string, id: string) => Promise<void>;
+    undeleteDoc: (db: string, id: string) => Promise<void>;
+    createDraft: (label?: string) => Promise<string>;
+    drafts: () => Promise<string>;
+    draftChanges: (draft: string, db?: string) => Promise<string>;
+    draftDiff: (draft: string, db: string, id: string) => Promise<string>;
+    commitDraft: (draft: string, db?: string, docs?: string[]) => Promise<string>;
+    discardDraft: (draft: string, db?: string, docs?: string[]) => Promise<void>;
+    query: (db: string, query: string) => Promise<string>;
+    changesSince: (db: string, after: string | undefined, limit: number) => Promise<string>;
+    aggregate: (db: string, query: string) => Promise<string>;
+    view: (db: string, design: string, page: string) => Promise<string>;
+    setFields: (db: string, config: string) => Promise<void>;
+    setSearch: (db: string, config: string) => Promise<void>;
+    search: (db: string, words: string, limit: number) => Promise<string>;
+    history: (db: string, id: string, from: number, limit: number) => Promise<string>;
+    docAfter: (db: string, id: string, change: string) => Promise<string | undefined>;
+    restoreDoc: (db: string, id: string, change: string) => Promise<void>;
+    files: (db: string, id: string) => Promise<string>;
+    addFile: (db: string, id: string, name: string, mimeType: string, content: ArrayBuffer | Blob) => Promise<string>;
+    addFileFrom: (..._: string[]) => Promise<string>;
+    file: (db: string, id: string, file: string) => Promise<ArrayBuffer>;
+    fileRange: (db: string, id: string, file: string, start: number, end: number) => Promise<ArrayBuffer>;
+    saveFile: (..._: string[]) => Promise<void>;
+    openFile: (db: string, id: string, file: string) => Promise<FileReader>;
+    writeFile: (db: string, id: string, name: string, mimeType: string) => Promise<FileWriter>;
+    appendFile: (db: string, id: string, file: string) => Promise<FileWriter>;
+    removeFile: (db: string, id: string, file: string) => Promise<void>;
+    server: () => Promise<string | undefined>;
+    publish: (url: string, user?: string, password?: string) => Promise<void>;
+    invite: (label: string | undefined, days: number) => Promise<string>;
+    joinRequests: () => Promise<JoinRequest[]>;
+    decideJoinRequest: (id: string, accept: boolean) => Promise<void>;
+    isApproved: () => Promise<boolean>;
+    waitingDevices: () => Promise<OwnDevice[]>;
+    decideDevice: (id: string, approve: boolean) => Promise<void>;
+    pause: () => Promise<void>;
+    changes: (db: string) => Promise<Changes>;
+    queryChanges: (db: string, query: string) => Promise<Changes>;
+    viewChanges: (db: string, design: string) => Promise<Changes>;
+    serverChanges: () => Promise<Changes>;
+    sync(device: string | undefined, dbs: string[]): SyncRun;
+    cancelSync(): void;
+    startDirect: (_: Reach, __: string) => Promise<void>;
+    stopDirect: () => Promise<void>;
+    isDirect: () => boolean;
+    devices: () => Promise<Device[]>;
+}
+export declare class Changes {
+    private constructor();
+    private number;
+    private news;
+    static of(handle: number, call: string, ...args: string[]): Promise<Changes>;
+    private isStopped;
+    next(): Promise<boolean>;
+    stop(): Promise<void>;
+    uniffiDestroy(): void;
+}
+export declare class SyncRun {
+    constructor(handle: number, dbs: string[], over: () => void);
+    private steps;
+    private end;
+    next(): Promise<SyncProgress | undefined>;
+    result(): Promise<SyncResult>;
+    uniffiDestroy(): void;
+}
+export declare class FileReader {
+    constructor({ handle, size }: {
+        handle: number;
+        size: number;
+    });
+    private handle;
+    private length;
+    size: () => number;
+    read: (start: number, length: number) => Promise<ArrayBuffer>;
+    uniffiDestroy(): void;
+}
+export declare class FileWriter {
+    constructor(add: (all: Blob) => Promise<string>);
+    private add;
+    private parts;
+    private pieces;
+    private size;
+    private collect;
+    write(bytes: ArrayBuffer): Promise<void>;
+    finish(): Promise<string>;
+    cancel(): Promise<void>;
+    uniffiDestroy(): void;
+}
+export type MindooLike = Mindoo;
+export type ChangesLike = Changes;
+export type FileReaderLike = FileReader;
+export type FileWriterLike = FileWriter;
+export {};

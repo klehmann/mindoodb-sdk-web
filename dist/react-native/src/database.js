@@ -1,0 +1,244 @@
+import * as core from '#core';
+import { follow } from './follow.js';
+import { encodeQuery } from './query.js';
+import { Edits, encodeValues } from './values.js';
+const buffer = (b) => (b.byteLength === b.buffer.byteLength ? b.buffer : b.slice().buffer);
+const bytes = (b) => new Uint8Array(b);
+/** A file that is open. It stays as it is now, whatever happens to its document. */
+export class ReadableFile {
+    /** @internal */
+    constructor(core) {
+        this.core = core;
+        this.size = core.size();
+    }
+    core;
+    size;
+    /** At most `count` bytes from `start` on: fewer at the end of the file, none behind it. */
+    async read(start, count) {
+        return bytes(await this.core.read(start, count));
+    }
+    /** The rest of the file, read as fast as somebody takes the pieces. */
+    async *pieces(start = 0) {
+        for (let at = start; at < this.size;) {
+            const piece = await this.read(at, 256 * 1024);
+            at += piece.length;
+            yield piece;
+        }
+    }
+    close() {
+        this.core.uniffiDestroy();
+    }
+}
+/** One database of a tenant. `T` is what its documents look like, if they are all alike. */
+export class Database {
+    /** @internal */
+    constructor(core, name) {
+        this.core = core;
+        this.name = name;
+    }
+    core;
+    name;
+    // ---- documents
+    /** Returns the id of the new document. */
+    create(fields) {
+        return this.core.createDoc(this.name, encodeValues(fields));
+    }
+    /** Undefined if there is no such document. */
+    async document(id) {
+        return parsed(await this.core.doc(this.name, id));
+    }
+    /** Sets these fields and leaves the others alone. `null` takes one away. */
+    update(id, fields) {
+        return this.core.updateDoc(this.name, id, encodeValues(fields));
+    }
+    /**
+     * Several changes as one, all or nothing:
+     *
+     * ```ts
+     * await films.edit(id, (film) => film.set('title', 'The Sea').add('likes').append('tags', 'blue'));
+     * ```
+     * `since` is the text that was on the screen: what others wrote in the meantime stays.
+     */
+    async edit(id, change, since) {
+        const edits = new Edits();
+        change(edits);
+        await this.core.editDoc(this.name, id, encodeValues(edits.steps), since?.version);
+    }
+    /** A text to be edited. Undefined if there is no such document. */
+    async text(id, field) {
+        return parsed(await this.core.text(this.name, id, JSON.stringify(field)));
+    }
+    /** `applyDocumentUpdate` of mindoodb for Node.js and browsers. {@link edit} is easier. */
+    change(id, update) {
+        return this.core.changeDoc(this.name, id, JSON.stringify(update));
+    }
+    delete(id) {
+        return this.core.deleteDoc(this.name, id);
+    }
+    undelete(id) {
+        return this.core.undeleteDoc(this.name, id);
+    }
+    // ---- queries
+    /**
+     * ```ts
+     * await db.query({ filter: gt(field('likes'), 10), sortBy: [{ field: 'title' }], limit: 20 });
+     * ```
+     */
+    async query(query = {}) {
+        const { rows } = JSON.parse(await this.core.query(this.name, encodeQuery(query)));
+        return rows.map(({ docId, fields, nearness, distance, includes, related }) => ({
+            id: docId,
+            fields,
+            ...(nearness === undefined ? {} : { nearness }),
+            ...(distance === undefined ? {} : { distance }),
+            ...(includes === undefined ? {} : { includes }),
+            ...(related === undefined ? {} : { related }),
+        }));
+    }
+    /**
+     * The result now and after every change, until somebody calls what this returns. In a component
+     * `useQuery` is easier.
+     */
+    observe(query, show, failed) {
+        return follow(() => this.core.queryChanges(this.name, encodeQuery(query)), async (stopped) => {
+            const rows = await this.query(query);
+            if (!stopped())
+                show(rows);
+        }, { now: true, failed });
+    }
+    /** Something changed, here or by a sync. */
+    onChange(changed, failed) {
+        return follow(() => this.core.changes(this.name), changed, { failed });
+    }
+    /**
+     * The documents that changed since the last time, each once and as it is now, to keep something else up
+     * to date, such as a search index of the system or a server of your own. Keep `next` for the next time;
+     * it is only good for the database on this device. Without `since` all documents come.
+     */
+    async changedDocuments({ since, limit = 200 } = {}) {
+        const { docs, next, more } = JSON.parse(await this.core.changesSince(this.name, since, limit));
+        return { docs: docs.map(({ docId, at, ...d }) => ({ ...d, id: docId, date: new Date(at) })), next, more };
+    }
+    /** Totals by groups. */
+    async aggregate(query) {
+        return JSON.parse(await this.core.aggregate(this.name, JSON.stringify(query)));
+    }
+    /**
+     * A page of documents below categories. `design` is as in `queryView` of mindoodb. The rows stay on
+     * this device, so the next time only reads what changed. Views that nobody asks for any more go by
+     * themselves.
+     */
+    async view(design, page = {}) {
+        const asked = { toggled: [], allOpen: false, category: null, after: null, count: 50, ...page };
+        const { rows, next } = JSON.parse(await this.core.view(this.name, JSON.stringify(design), JSON.stringify(asked)));
+        const row = ({ origin, id, totals, ...r }) => ({ ...r, id, entry: { origin, id }, totals: totals ?? {} });
+        return { rows: rows.map(row), next };
+    }
+    /** The page now and after every change, until somebody calls what this returns. Easier: `useView`. */
+    observeView(design, page, show, failed) {
+        return follow(() => this.core.viewChanges(this.name, JSON.stringify(design)), async (stopped) => {
+            const rows = await this.view(design, page);
+            if (!stopped())
+                show(rows);
+        }, { now: true, failed });
+    }
+    /**
+     * `fields` inside of others that queries can ask for on this device, such as `address.city`; the others are
+     * always there. `indexes` make queries fast in databases with very many documents, each for an order or for
+     * places: `[['state', 'date'], ['lat', 'lng']]`. To be said at each start.
+     */
+    enableQueriesIn({ fields = [], indexes = [] }) {
+        return this.core.setFields(this.name, JSON.stringify({ include: fields, indexes }));
+    }
+    /** Which fields can be searched on this device; none stands for all. To be said at each start. */
+    enableSearch(...fields) {
+        return this.enableSearchIn({ fields });
+    }
+    /** `vectors` are fields for {@link Near}. Without `fields` only these are searched. */
+    enableSearchIn({ fields = [], vectors = [] }) {
+        return this.core.setSearch(this.name, JSON.stringify({ include: fields, vectors }));
+    }
+    /** The best documents first. */
+    async search(words, limit = 50) {
+        const hits = JSON.parse(await this.core.search(this.name, words, limit));
+        return hits.map((h) => ({ id: h.docId, score: h.score }));
+    }
+    // ---- history
+    /** Changes of a document, the oldest first. */
+    async history(id, from = 0, limit = 50) {
+        const { changes, next } = JSON.parse(await this.core.history(this.name, id, from, limit));
+        return { changes: changes.map(({ at, ...c }) => ({ ...c, date: new Date(at) })), next };
+    }
+    /** The document as it was after a change. */
+    async documentAfter(id, change) {
+        return parsed(await this.core.docAfter(this.name, id, change.id));
+    }
+    /** The document reads as it did after a change. What came in between stays in its history. */
+    restore(id, change) {
+        return this.core.restoreDoc(this.name, id, change.id);
+    }
+    // ---- files
+    async files(id) {
+        const files = JSON.parse(await this.core.files(this.name, id));
+        return files.map((f) => ({ id: f.attachmentId, fileName: f.fileName, mimeType: f.mimeType, size: f.size }));
+    }
+    /** Of any size, by its path or `file://` address. Returns the id of the file. */
+    addFileFrom(id, path, { fileName, mimeType }) {
+        return this.core.addFileFrom(this.name, id, fileName, mimeType, toPath(path));
+    }
+    /** In a browser also a `File` of any size. */
+    async addFile(id, content, { fileName, mimeType }) {
+        const isBlob = !(content instanceof Uint8Array);
+        const data = isBlob ? (core.takesBlobs ? content : await content.arrayBuffer()) : buffer(content);
+        return this.core.addFile(this.name, id, fileName, mimeType, data);
+    }
+    async readFile(id, file) {
+        return bytes(await this.core.file(this.name, id, file));
+    }
+    /** Bytes `start` until `end`. */
+    async readFileRange(id, file, start, end) {
+        return bytes(await this.core.fileRange(this.name, id, file, start, end));
+    }
+    /** For reading here and there, or piece by piece. */
+    async openFile(id, file) {
+        return new ReadableFile(await this.core.openFile(this.name, id, file));
+    }
+    /**
+     * Adds a file that comes piece by piece, from a camera or the network. If `pieces` breaks off,
+     * nothing of it stays.
+     */
+    async addFileStream(id, pieces, { fileName, mimeType }) {
+        return upload(pieces, await this.core.writeFile(this.name, id, fileName, mimeType));
+    }
+    /**
+     * More at the end of a file. There is no other way to change one: add the new version and remove the
+     * old.
+     */
+    async appendToFile(id, file, pieces) {
+        await upload(pieces, await this.core.appendFile(this.name, id, file));
+    }
+    saveFile(id, file, path) {
+        return this.core.saveFile(this.name, id, file, toPath(path));
+    }
+    removeFile(id, file) {
+        return this.core.removeFile(this.name, id, file);
+    }
+}
+const parsed = (json) => (json === undefined ? undefined : JSON.parse(json));
+/** Libraries of React Native name files `file:///var/a%20b`. */
+export const toPath = (path) => (path.startsWith('file://') ? decodeURIComponent(path.slice(7)) : path);
+async function upload(pieces, writer) {
+    try {
+        // Waits for the disk, so nothing piles up.
+        for await (const piece of pieces)
+            await writer.write(buffer(piece));
+        return await writer.finish();
+    }
+    catch (e) {
+        await writer.cancel();
+        throw e;
+    }
+    finally {
+        writer.uniffiDestroy();
+    }
+}
