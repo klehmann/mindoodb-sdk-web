@@ -16,6 +16,25 @@ let broken;
 let count = 0;
 const waiting = new Map();
 const watchers = new Map();
+/** Only this side can start them in every browser, and bundlers find them here. */
+let helpers = [];
+function hire(core, many) {
+    helpers.forEach((h) => h.terminate());
+    helpers = Array.from({ length: many }, () => {
+        const helper = new Worker(new URL('./helper.js', import.meta.url), { type: 'module', name: 'mindoodb-helper' });
+        // Then the core does it alone.
+        helper.onerror = (e) => (e.preventDefault(), core.postMessage({ crew: [] }));
+        return helper;
+    });
+    if (!many)
+        return;
+    const crew = helpers.map((helper) => {
+        const { port1, port2 } = new MessageChannel();
+        helper.postMessage(undefined, [port1]);
+        return port2;
+    });
+    core.postMessage({ crew }, crew);
+}
 function start() {
     // Bundlers know this form.
     const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module', name: 'mindoodb' });
@@ -26,6 +45,8 @@ function start() {
     };
     w.onerror = (e) => end(new Error(e.message || 'The worker of MindooDB could not be started.'));
     w.onmessage = ({ data }) => {
+        if ('hire' in data)
+            return hire(w, data.hire);
         if ('watch' in data) {
             const watcher = watchers.get(data.watch);
             if (watcher && 'changed' in watcher)
@@ -69,8 +90,11 @@ export const askToJoin = (dir, link, name, password, device) => ask('askToJoin',
 export const requestToJoin = (dir, name, password, device) => ask('requestToJoin', [dir, name, password, device]);
 export const waitingRequest = (dir) => ask('waitingRequest', [dir]);
 export const waitingCode = (dir) => ask('waitingCode', [dir]);
+export const secondsToWait = (dir) => ask('secondsToWait', [dir]);
 export const createTenant = async (dir, label, name, password) => new Mindoo(await ask('createTenant', [dir, label, name, password]));
 export const openTenant = async (dir, password) => new Mindoo(await ask('openTenant', [dir, password]));
+/** For an app that keeps the keys itself, see `App::open_with` of the core. */
+export const openWith = async (dir, keys) => new Mindoo(await ask('openWith', [dir, keys]));
 export async function enter(dir, password, server) {
     const about = await ask('enter', [dir, password, server]);
     return about && new Mindoo(about);
@@ -144,6 +168,9 @@ export class Mindoo {
     addOwnDevice = (request) => this.ask('addOwnDevice', request);
     ownDevices = () => this.ask('ownDevices');
     removeOwnDevice = (id) => this.ask('removeOwnDevice', id);
+    manage = (request) => this.ask('manage', request);
+    /** The calls of `MindooTenantDirectory`, for a client that uses those. Nothing: there is no such call. */
+    directory = (request) => this.ask('directory', request);
     pause = () => this.ask('pause');
     changes = (db) => Changes.of(this.about.handle, 'changes', db);
     queryChanges = (db, query) => Changes.of(this.about.handle, 'queryChanges', db, query);
@@ -156,6 +183,28 @@ export class Mindoo {
         this.syncing.add(run);
         return run;
     }
+    syncOf(db, only) {
+        const run = new SyncRun(this.about.handle, [db], () => this.syncing.delete(run), only);
+        this.syncing.add(run);
+        return run;
+    }
+    takeKeys = (keys) => this.ask('takeKeys', keys);
+    keysSince = (cursor) => this.ask('keysSince', cursor);
+    entryMetas = (db, files, doc) => this.ask('entryMetas', db, files, doc);
+    entryIds = (db, files) => this.ask('entryIds', db, files);
+    entries = (db, files, ids) => this.ask('entries', db, files, ids);
+    waitingIds = (db, files) => this.ask('waitingIds', db, files);
+    takeReceipts = (db, files, metas) => this.ask('takeReceipts', db, files, metas);
+    takeEntries = (db, files, entries) => this.ask('takeEntries', db, files, entries);
+    changedDocs = (db, after, limit) => this.ask('changedDocs', db, after, limit);
+    docIds = (db, deleted) => this.ask('docIds', db, deleted);
+    docState = (db, id) => this.ask('docState', db, id);
+    docStateAt = (db, id, at) => this.ask('docStateAt', db, id, at);
+    revisions = (db, id, from, limit) => this.ask('revisions', db, id, from, limit);
+    created = (db) => this.ask('created', db);
+    unreadable = (db) => this.ask('unreadable', db);
+    may = (db, what, id, fields) => this.ask('may', db, what, id, fields);
+    createDocWith = (db, options) => this.ask('createDocWith', db, options);
     cancelSync() {
         void this.ask('cancelSync');
     }
@@ -222,10 +271,10 @@ export class Changes {
     uniffiDestroy() { }
 }
 export class SyncRun {
-    constructor(handle, dbs, over) {
+    constructor(handle, dbs, over, only) {
         const number = ++count;
         watchers.set(number, { progressed: (p) => this.steps.put(p) });
-        this.end = ask('sync', [dbs, number], handle).finally(() => {
+        this.end = ask('sync', [dbs, number, only], handle).finally(() => {
             watchers.delete(number);
             this.steps.end();
             over();

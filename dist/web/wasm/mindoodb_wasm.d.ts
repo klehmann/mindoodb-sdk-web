@@ -1,6 +1,20 @@
 /* tslint:disable */
 /* eslint-disable */
 
+/**
+ * Methods by the names that the other bindings generate for theirs.
+ */
+export class WebAhead {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * Once.
+     */
+    packet(): Uint8Array;
+    readonly next: number | undefined;
+}
+
 export class WebApp {
     private constructor();
     free(): void;
@@ -9,15 +23,47 @@ export class WebApp {
      * What does not change: `[id, whether it is an administrator's, code of this device]`
      */
     about(): Array<any>;
+    /**
+     * Documents that a query of this database will need, for `read_packet` in other workers. `after` is `next` of the one
+     * before. Nothing if there are too few.
+     */
+    ahead(db: string, after?: number | null): WebAhead | undefined;
     call(name: string, args: Array<any>): any;
     /**
      * Then `sync_part` until it returns something.
      */
     start_sync(dbs: string[]): void;
     /**
+     * One database with one server. The parts are 0 for fetching documents, 1 for sending them, 2 and 3
+     * the same for files.
+     */
+    start_sync_of(url: string, db: string, first: number, last: number): void;
+    /**
      * The batch that takes longer than this many milliseconds is the last one for now.
      */
     sync_part(budget: number, cancel: boolean): any;
+    /**
+     * Between two parts: is there when it makes sense to go on, because the server answered.
+     */
+    sync_waits(): Promise<any> | undefined;
+    /**
+     * In their order. Without an answer they are read here.
+     */
+    take_in(db: string, ahead: WebAhead, answer?: Uint8Array | number[] | null): void;
+}
+
+/**
+ * Signatures that the sync needs soon.
+ */
+export class WebChecks {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    checked(answer: Uint8Array | number[]): void;
+    /**
+     * Once.
+     */
+    packet(): Uint8Array;
 }
 
 export class WebFile {
@@ -60,6 +106,13 @@ export class WebWatch {
 
 export function ask_to_join(dir: string, link: string, name: string, password: string, device: string): string;
 
+/**
+ * Whether there are other workers for `to_check`.
+ */
+export function check_ahead(is_on: boolean): void;
+
+export function check_packet(packet: Uint8Array | number[]): Uint8Array;
+
 export function create_tenant(dir: string, label: string, name: string, password: string): WebApp;
 
 export function enter(dir: string, password: string, server?: string | null): WebApp | undefined;
@@ -81,6 +134,16 @@ export function new_password(): string;
 
 export function open_tenant(dir: string, password: string): WebApp;
 
+/**
+ * The app keeps the keys, see `App::open_with`.
+ */
+export function open_with(dir: string, keys: string): WebApp;
+
+/**
+ * Needs no tenant and no files.
+ */
+export function read_packet(packet: Uint8Array | number[]): Uint8Array;
+
 export function request_to_join(dir: string, name: string, password: string, device: string): string;
 
 /**
@@ -88,11 +151,15 @@ export function request_to_join(dir: string, name: string, password: string, dev
  */
 export function reserve_opfs(files: number): Promise<void>;
 
+export function seconds_to_wait(dir: string): number | undefined;
+
 /**
  * The most memory that reading one document may need. A browser gives a worker 4 GB, and
  * whatever goes beyond that ends it.
  */
 export function set_document_budget(bytes?: number | null): void;
+
+export function to_check(most: number): WebChecks | undefined;
 
 /**
  * Makes OPFS the storage for all databases opened afterwards.
@@ -107,12 +174,18 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
+    readonly mindoodb_cipher_setup: (a: number) => number;
+    readonly __wbg_get_webahead_next: (a: number) => [number, number];
+    readonly __wbg_webahead_free: (a: number, b: number) => void;
     readonly __wbg_webapp_free: (a: number, b: number) => void;
+    readonly __wbg_webchecks_free: (a: number, b: number) => void;
     readonly __wbg_webfile_free: (a: number, b: number) => void;
     readonly __wbg_websession_free: (a: number, b: number) => void;
     readonly __wbg_webwalk_free: (a: number, b: number) => void;
     readonly __wbg_webwatch_free: (a: number, b: number) => void;
     readonly ask_to_join: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number, number];
+    readonly check_ahead: (a: number) => void;
+    readonly check_packet: (a: number, b: number) => [number, number, number, number];
     readonly create_tenant: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
     readonly enter: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly free_opfs: () => [number, number, number];
@@ -120,16 +193,27 @@ export interface InitOutput {
     readonly listen: (a: any, b: any) => void;
     readonly new_password: () => [number, number];
     readonly open_tenant: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly open_with: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly read_packet: (a: number, b: number) => [number, number, number, number];
     readonly request_to_join: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number, number];
     readonly reserve_opfs: (a: number) => any;
+    readonly seconds_to_wait: (a: number, b: number) => number;
     readonly set_document_budget: (a: number, b: number) => [number, number];
+    readonly to_check: (a: number) => number;
     readonly use_opfs: (a: number, b: number) => any;
     readonly waiting_code: (a: number, b: number) => [number, number, number, number];
     readonly waiting_request: (a: number, b: number) => [number, number, number, number];
+    readonly webahead_packet: (a: number) => [number, number];
     readonly webapp_about: (a: number) => any;
+    readonly webapp_ahead: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly webapp_call: (a: number, b: number, c: number, d: any) => [number, number, number];
     readonly webapp_start_sync: (a: number, b: number, c: number) => [number, number];
+    readonly webapp_start_sync_of: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
     readonly webapp_sync_part: (a: number, b: number, c: number) => [number, number, number];
+    readonly webapp_sync_waits: (a: number) => any;
+    readonly webapp_take_in: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
+    readonly webchecks_checked: (a: number, b: number, c: number) => void;
+    readonly webchecks_packet: (a: number) => [number, number];
     readonly webfile_read: (a: number, b: number, c: number) => [number, number, number];
     readonly webfile_size: (a: number) => number;
     readonly websession_create_doc: (a: number, b: number, c: number) => [number, number, number, number];

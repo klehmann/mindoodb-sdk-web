@@ -1,4 +1,5 @@
 import * as core from '#core';
+import { type AccessOperation } from './administration.ts';
 import { type Stop } from './follow.ts';
 import { MergedList, ViewNavigator } from './navigator.ts';
 import { type Query } from './query.ts';
@@ -164,6 +165,17 @@ export declare class Database<T extends object = Fields> {
     change(id: string, update: object): Promise<void>;
     delete(id: string): Promise<void>;
     undelete(id: string): Promise<void>;
+    /**
+     * Whether the person at this device may do it, without doing it: for a button that is missing otherwise. `create`
+     * with the fields, others with the id of the document, `change` also with the fields that change. Without them it is
+     * about any document, and rules with conditions are left out.
+     */
+    can(what: AccessOperation, { id, fields }?: {
+        id?: string;
+        fields?: {
+            [F in keyof T]?: unknown;
+        };
+    }): Promise<boolean>;
     /**
      * ```ts
      * await db.query({ filter: gt(field('likes'), 10), sortBy: [{ field: 'title' }], limit: 20 });

@@ -1,4 +1,5 @@
 import * as core from '#core';
+import { manage } from './administration.js';
 import { follow } from './follow.js';
 import { MergedList, rowOf, ViewNavigator } from './navigator.js';
 import { encodeQuery } from './query.js';
@@ -78,6 +79,14 @@ export class Database {
     }
     undelete(id) {
         return this.core.undeleteDoc(this.name, id);
+    }
+    /**
+     * Whether the person at this device may do it, without doing it: for a button that is missing otherwise. `create`
+     * with the fields, others with the id of the document, `change` also with the fields that change. Without them it is
+     * about any document, and rules with conditions are left out.
+     */
+    can(what, { id, fields } = {}) {
+        return manage(this.core, { do: 'can', operation: what, database: this.name, id, fields: fields && JSON.parse(encodeValues(fields)) });
     }
     // ---- queries
     /**

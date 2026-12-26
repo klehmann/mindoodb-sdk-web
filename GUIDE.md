@@ -79,7 +79,7 @@ for (const request of await team.joinRequests()) {
 }
 ```
 
-**4. Ben gets in.** `enter` returns nothing until Anna has decided, so ask again every 15 seconds while he waits, and when he opens the app.
+**4. Ben gets in.** `enter` returns nothing until Anna has decided, so ask again every 15 seconds while he waits, and when he opens the app. A server answers only a few times in a minute, and devices behind one address on the internet share that. `Tenant.secondsToWait` says how long it wants to be left alone, if it does: until then `enter` returns nothing even if Ben is in.
 More often is of no use: servers answer an address only five times in a minute.
 
 ```ts
@@ -148,6 +148,44 @@ for (const device of await phone.waitingDevices()) {
 }
 await phone.sync(); // and then on the tablet
 ```
+
+### Groups, rights, and people who leave
+
+`administration` has who is in the tenant and what they may do. Everybody in it can read that, only an administrator can change it. As with
+all other changes, others get it with the next `sync` on both sides, so it also works without a connection.
+
+A new tenant has no limits: everybody may do everything. With `setAccess` you say what people may do where no rule says otherwise, and only
+from then on rules count. In this example everybody can read and write notes, but only editors, and whoever wrote a note, can change it:
+
+```ts
+const { administration } = team;
+await administration.addToGroup('Editors', ['Ben Miller/Acme']);
+await administration.setAccess({ create: true, change: false, delete: false, undelete: true, read: true, readOthers: true });
+await administration.setRule({ operation: 'change', database: 'notes', allow: true, groups: ['Editors'], author: true });
+await team.sync();
+
+// On every device: is the button there?
+if (await team.database('notes').can('change', { id: note.id })) showEditButton();
+```
+
+- A rule can name people, groups, everybody, administrators and the author of a document. `*/Acme` means all whose name ends like that. Groups
+  can have other groups as members.
+- If a rule that allows and one that forbids both fit, the one that forbids wins.
+- `setAccess` for one database replaces what counts for all others. `clearAccess` takes that back, and without a database it ends all limits.
+- With `readOthers: false` people only see the documents that they created. The server does not give out the others then.
+- With `conditions` a rule is only about some documents, such as `{ "key": "status", "op": "equals", "value": "open" }`. The server cannot read
+  documents, so it lets such a change pass, and the devices of the others ignore it if the rule does not allow it.
+
+When somebody leaves, or a device is lost:
+
+```ts
+await administration.removeMember('Ben Miller/Acme', { wipe: true }); // or only one: device: member.devices[0]
+await team.sync();
+```
+
+From then on the device gets nothing any more, and nothing new from it counts. What Ben wrote before stays. With `wipe` the device deletes the
+tenant when it connects next, and its `sync` fails with a message that says so. A device that never connects again keeps what it has.
+`members()` shows both for each device, also for those that people took back themselves, and `cancelWipe` changes your mind.
 
 ### Sync, and how far it is
 

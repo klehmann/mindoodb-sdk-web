@@ -1,4 +1,5 @@
 import * as core from '#core';
+import { Administration } from './administration.js';
 import { Database, toPath } from './database.js';
 import { Draft } from './draft.js';
 import { follow } from './follow.js';
@@ -22,6 +23,7 @@ export class Tenant {
         this.id = core.tenantId();
         this.isAdmin = core.isAdmin();
         this.deviceCode = core.deviceCode();
+        this.administration = new Administration(core);
     }
     core;
     opened = new Map();
@@ -29,6 +31,8 @@ export class Tenant {
     isAdmin;
     /** For comparing before another device approves this one. */
     deviceCode;
+    /** Members, groups and rights. */
+    administration;
     static exists(directory) {
         return core.hasTenant(toPath(directory));
     }
@@ -67,6 +71,13 @@ export class Tenant {
     /** The code of a request that is still waiting. */
     static waitingCode(directory) {
         return core.waitingCode(toPath(directory));
+    }
+    /**
+     * So many seconds the server wants to be left alone, if this device, or others with the same address on the internet, asked it
+     * too often. Until then {@link enter} returns undefined whether somebody let it in or not.
+     */
+    static async secondsToWait(directory) {
+        return core.secondsToWait(toPath(directory));
     }
     /**
      * Undefined as long as nobody let this device in. Asking every 15 seconds is enough, servers limit it. After

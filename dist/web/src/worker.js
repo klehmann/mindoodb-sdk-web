@@ -30,7 +30,8 @@ async function start() {
             .request(DIRECTORY, { signal: AbortSignal.timeout(PATIENCE) }, () => (ok(), new Promise(() => { })))
             .catch(isBusy);
     });
-    await init();
+    code = (await init(), init.__wbindgen_wasm_module);
+    wasm.check_ahead(HELPERS > 0);
     wasm.listen((watch) => post({ watch }), (progress) => post({ watch: progressOf, progress }));
     // The browser itself only says that it was a "transient reason".
     await navigator.storage.getDirectory().catch(() => {
@@ -39,6 +40,8 @@ async function start() {
     await wasm.use_opfs(DIRECTORY);
 }
 let started;
+/** Compiled, for the helpers. */
+let code;
 function opened(app) {
     if (!app)
         return undefined;
@@ -52,8 +55,10 @@ const without = {
     requestToJoin: (dir, name, password, device) => wasm.request_to_join(dir, name, password, device),
     waitingRequest: (dir) => wasm.waiting_request(dir),
     waitingCode: (dir) => wasm.waiting_code(dir),
+    secondsToWait: (dir) => wasm.seconds_to_wait(dir),
     createTenant: (dir, label, name, password) => opened(wasm.create_tenant(dir, label, name, password)),
     openTenant: (dir, password) => opened(wasm.open_tenant(dir, password)),
+    openWith: (dir, keys) => opened(wasm.open_with(dir, keys)),
     enter: (dir, password, server) => opened(wasm.enter(dir, password, server)),
     unwatch(number) {
         watches.get(number)?.();
@@ -103,26 +108,30 @@ function run({ call, args, on }) {
         return value;
     watches.set(args.at(-1), () => value.free());
 }
-// ---- syncing
 const turn = () => new Promise((ok) => setTimeout(ok));
 /** One at a time, and `calls` in between. */
 let syncs = Promise.resolve();
-function sync(on, dbs, number) {
+function sync(on, dbs, number, only) {
     const mine = { on, isCancelled: false };
     running.add(mine);
     const all = async () => {
         const app = apps.get(on);
         if (!app)
             throw new Error('This tenant is closed.');
-        await inTurn(() => app.start_sync(dbs));
+        await inTurn(() => (only ? app.start_sync_of(only.url, dbs[0], only.first, only.last) : app.start_sync(dbs)));
         for (;;) {
-            // For calls that came meanwhile.
+            // For calls that came meanwhile, and for answers of the server.
             await turn();
+            if (apps.has(on))
+                await app.sync_waits();
             const result = await inTurn(() => {
                 if (!apps.has(on))
                     throw new Error('This tenant was closed.');
                 progressOf = number;
-                return app.sync_part(PART, mine.isCancelled);
+                const result = app.sync_part(PART, mine.isCancelled);
+                if (HELPERS > 0)
+                    checkAhead();
+                return result;
             });
             if (result)
                 return result;
@@ -191,17 +200,123 @@ function inTurn(work) {
     last = next.catch(() => { });
     return next;
 }
+// ---- helpers
+/** Calls that need the fields of all documents of the database they name first. */
+const READS = ['query', 'aggregate', 'view', 'walk', 'queryChanges', 'viewChanges'];
+const HELPERS = Math.min(4, (navigator.hardwareConcurrency || 2) - 1);
+/** They need memory, so they go after so many milliseconds without work. */
+const IDLE = 10_000;
+let crew;
+let arrived;
+let asked = 0;
+let hands = 0;
+let leaving;
+/** Whoever waits for a packet. */
+const packets = new Map();
+function hired({ crew: ports }) {
+    if (!ports.length) {
+        // One broke. Nobody is asked again.
+        crew = Promise.resolve([]);
+        packets.forEach((done) => done());
+        packets.clear();
+    }
+    for (const port of ports) {
+        port.onmessage = ({ data }) => {
+            packets.get(data.id)?.(data.answer);
+            packets.delete(data.id);
+        };
+        port.postMessage({ module: code });
+    }
+    arrived?.(ports);
+}
+/** What a helper makes of it, or nothing. */
+async function handOver(packet, isChecks = false) {
+    crew ??= new Promise((ok) => ((arrived = ok), post({ hire: HELPERS })));
+    const ports = await crew;
+    if (!ports.length)
+        return undefined;
+    const id = ++asked;
+    return new Promise((ok) => {
+        packets.set(id, ok);
+        ports[id % ports.length].postMessage({ id, packet, isChecks }, [packet.buffer]);
+    });
+}
+const preparing = new Map();
+/** The first query of a large database, or the one after a large sync, reads documents. Helpers do most of that. */
+function prepare(on, db) {
+    const name = `${on} ${db}`;
+    let work = preparing.get(name);
+    if (!work)
+        preparing.set(name, (work = readAhead(on, db).finally(() => preparing.delete(name))));
+    return work;
+}
+async function readAhead(on, db) {
+    const under = [];
+    hands++;
+    try {
+        for (let after, more = true; more || under.length;) {
+            if (more) {
+                const part = await inTurn(() => apps.get(on)?.ahead(db, after));
+                if (!part)
+                    more = false;
+                else {
+                    under.push({ part, answer: handOver(part.packet()) });
+                    after = part.next;
+                    more = after !== undefined;
+                }
+            }
+            if (!under.length || (more && under.length < 2 * HELPERS))
+                continue;
+            const { part, answer } = under[0];
+            const found = await answer;
+            under.shift();
+            await inTurn(() => (apps.has(on) ? apps.get(on).take_in(db, part, found) : part.free()));
+        }
+    }
+    catch {
+        // Whatever it is, the call itself runs into it, too.
+        under.forEach(({ part }) => part.free());
+    }
+    release();
+}
+function release() {
+    clearTimeout(leaving);
+    if (--hands)
+        return;
+    leaving = setTimeout(async () => {
+        if (hands || !(await crew)?.length)
+            return;
+        crew = undefined;
+        post({ hire: 0 });
+    }, IDLE);
+}
+/** So many signatures at a time. For fewer nobody is asked. */
+const CHECKS = 250;
+/** The sync goes on meanwhile. What has no answer when it is needed, the core checks itself. */
+function checkAhead() {
+    for (let checks = wasm.to_check(CHECKS); checks; checks = wasm.to_check(CHECKS)) {
+        const mine = checks;
+        hands++;
+        void handOver(mine.packet(), true)
+            .then((answer) => inTurn(() => (answer ? mine.checked(answer) : mine.free())))
+            .finally(release);
+    }
+}
 self.onmessage = async ({ data }) => {
+    if ('crew' in data)
+        return hired(data);
     const { id, call, args, on } = data;
     try {
         let value;
+        if (HELPERS > 0 && on !== undefined && READS.includes(call))
+            await prepare(on, args[0]);
         if (call === 'cancelSync') {
             for (const sync of running)
                 if (sync.on === on)
                     sync.isCancelled = true;
         }
         else if (call === 'sync')
-            value = await sync(on, args[0], args[1]);
+            value = await sync(on, args[0], args[1], args[2]);
         else
             value = await inTurn(() => run(data));
         post({ id, value }, value instanceof ArrayBuffer ? [value] : []);

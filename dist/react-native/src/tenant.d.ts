@@ -1,4 +1,5 @@
 import * as core from '#core';
+import { Administration } from './administration.ts';
 import { Database } from './database.ts';
 import { Draft } from './draft.ts';
 import { type Stop } from './follow.ts';
@@ -43,6 +44,8 @@ export declare class Tenant {
     readonly isAdmin: boolean;
     /** For comparing before another device approves this one. */
     readonly deviceCode: string;
+    /** Members, groups and rights. */
+    readonly administration: Administration;
     static exists(directory: string): Promise<boolean>;
     /**
      * Founds a tenant, of which this device is the administrator. People read its label; its {@link id}
@@ -74,6 +77,11 @@ export declare class Tenant {
     static waitingRequest(directory: string): Promise<string | undefined>;
     /** The code of a request that is still waiting. */
     static waitingCode(directory: string): Promise<string | undefined>;
+    /**
+     * So many seconds the server wants to be left alone, if this device, or others with the same address on the internet, asked it
+     * too often. Until then {@link enter} returns undefined whether somebody let it in or not.
+     */
+    static secondsToWait(directory: string): Promise<number | undefined>;
     /**
      * Undefined as long as nobody let this device in. Asking every 15 seconds is enough, servers limit it. After
      * `requestToJoin` it needs the address of the `server` once, or what an administrator with another program

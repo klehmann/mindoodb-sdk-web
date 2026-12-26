@@ -1,3 +1,4 @@
+import type { OnePart } from './worker.ts';
 export interface SyncProgress {
     /** Of all databases, from 0 to 1. */
     fraction: number;
@@ -69,6 +70,7 @@ export declare const askToJoin: (dir: string, link: string, name: string, passwo
 export declare const requestToJoin: (dir: string, name: string, password: string, device: string) => Promise<string>;
 export declare const waitingRequest: (dir: string) => Promise<string | undefined>;
 export declare const waitingCode: (dir: string) => Promise<string | undefined>;
+export declare const secondsToWait: (dir: string) => Promise<number | undefined>;
 /** What the worker says about an open tenant. */
 interface About {
     handle: number;
@@ -78,6 +80,8 @@ interface About {
 }
 export declare const createTenant: (dir: string, label: string, name: string, password: string) => Promise<Mindoo>;
 export declare const openTenant: (dir: string, password: string) => Promise<Mindoo>;
+/** For an app that keeps the keys itself, see `App::open_with` of the core. */
+export declare const openWith: (dir: string, keys: string) => Promise<Mindoo>;
 export declare function enter(dir: string, password: string, server?: string): Promise<Mindoo | undefined>;
 export declare class Mindoo {
     constructor(about: About);
@@ -141,12 +145,33 @@ export declare class Mindoo {
     addOwnDevice: (request: string) => Promise<void>;
     ownDevices: () => Promise<OwnDevice[]>;
     removeOwnDevice: (id: string) => Promise<void>;
+    manage: (request: string) => Promise<string>;
+    /** The calls of `MindooTenantDirectory`, for a client that uses those. Nothing: there is no such call. */
+    directory: (request: string) => Promise<string | undefined>;
     pause: () => Promise<void>;
     changes: (db: string) => Promise<Changes>;
     queryChanges: (db: string, query: string) => Promise<Changes>;
     viewChanges: (db: string, design: string) => Promise<Changes>;
     serverChanges: () => Promise<Changes>;
     sync(device: string | undefined, dbs: string[]): SyncRun;
+    syncOf(db: string, only: OnePart): SyncRun;
+    takeKeys: (keys: string) => Promise<void>;
+    keysSince: (cursor: number) => Promise<any>;
+    entryMetas: (db: string, files: boolean, doc?: string) => Promise<any[]>;
+    entryIds: (db: string, files: boolean) => Promise<string[]>;
+    entries: (db: string, files: boolean, ids: string[]) => Promise<ArrayBuffer>;
+    waitingIds: (db: string, files: boolean) => Promise<string[]>;
+    takeReceipts: (db: string, files: boolean, metas: string) => Promise<void>;
+    takeEntries: (db: string, files: boolean, entries: Uint8Array) => Promise<number>;
+    changedDocs: (db: string, after: number, limit: number) => Promise<any>;
+    docIds: (db: string, deleted: boolean) => Promise<string[]>;
+    docState: (db: string, id: string) => Promise<any>;
+    docStateAt: (db: string, id: string, at: number) => Promise<any>;
+    revisions: (db: string, id: string, from: number, limit: number) => Promise<any[]>;
+    created: (db: string) => Promise<any[]>;
+    unreadable: (db: string) => Promise<any[]>;
+    may: (db: string, what: 'create' | 'change' | 'delete' | 'undelete', id?: string, fields?: string) => Promise<any>;
+    createDocWith: (db: string, options: string) => Promise<string>;
     cancelSync(): void;
     startDirect: (_: Reach, __: string) => Promise<void>;
     stopDirect: () => Promise<void>;
@@ -164,7 +189,7 @@ export declare class Changes {
     uniffiDestroy(): void;
 }
 export declare class SyncRun {
-    constructor(handle: number, dbs: string[], over: () => void);
+    constructor(handle: number, dbs: string[], over: () => void, only?: OnePart);
     private steps;
     private end;
     next(): Promise<SyncProgress | undefined>;
