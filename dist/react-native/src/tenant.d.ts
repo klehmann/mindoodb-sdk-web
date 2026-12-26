@@ -3,7 +3,7 @@ import { Database } from './database.ts';
 import { Draft } from './draft.ts';
 import { type Stop } from './follow.ts';
 import type { Fields } from './values.ts';
-export type { Device, JoinRequest, OwnDevice, SyncProgress, SyncResult } from '#core';
+export type { Device, JoinRequest, LocalDatabase, OwnDevice, SyncProgress, SyncResult } from '#core';
 /**
  * How entries are kept. `encrypted` is the default. MindooDB for Node.js can use `plain` and `files`
  * too; there others can read who wrote when, but no content.
@@ -38,7 +38,7 @@ export declare const newPassword: () => string;
 export declare class Tenant {
     private constructor();
     private core;
-    private databases;
+    private readonly opened;
     readonly id: string;
     readonly isAdmin: boolean;
     /** For comparing before another device approves this one. */
@@ -62,11 +62,26 @@ export declare class Tenant {
         link: string;
         device: string;
     }): Promise<string>;
+    /**
+     * Asks to be let into a tenant without a link. Returns a text without secrets for a device that can let this one
+     * in, to show as QR code or to send: one of the same person (`addOwnDevice` there), or an administrator's
+     * (`readRequest` there). Then `enter` with the address of the server.
+     */
+    static requestToJoin(directory: string, { name, password, device, storage }: Person & {
+        device: string;
+    }): Promise<string>;
+    /** What {@link requestToJoin} returned, as long as it is waiting. */
+    static waitingRequest(directory: string): Promise<string | undefined>;
     /** The code of a request that is still waiting. */
     static waitingCode(directory: string): Promise<string | undefined>;
-    /** Undefined as long as nobody let this device in. */
-    static enter(directory: string, { password }: {
+    /**
+     * Undefined as long as nobody let this device in. Asking every 15 seconds is enough, servers limit it. After
+     * `requestToJoin` it needs the address of the `server` once, or what an administrator with another program
+     * answered, `mdb://join-response/…`.
+     */
+    static enter(directory: string, { password, server }: {
         password: string;
+        server?: string;
     }): Promise<Tenant | undefined>;
     /** What people call the tenant. Only members can read it. */
     label(): Promise<string>;
@@ -120,14 +135,62 @@ export declare class Tenant {
     devices(): Promise<core.Device[]>;
     /** As {@link sync}, but with one of the {@link devices}. */
     syncWith(device: core.Device, databases?: string[], onProgress?: (progress: core.SyncProgress) => void): Promise<core.SyncResult>;
-    /** A link with which people can ask to join. `label` is a note for administrators. */
-    invite({ label, days }?: {
+    /**
+     * A link with which people can ask to join. `label` is a note for administrators. With a `person`, such as `Ben
+     * Miller/Acme`, it is only for them and needs no code: whoever has the link is taken for them.
+     */
+    invite({ label, days, person }?: {
         label?: string;
         days?: number;
+        person?: string;
     }): Promise<string>;
+    /**
+     * What `requestToJoin` returned on another device. Compare the `code`, then decide.
+     */
+    readRequest(text: string): Promise<core.JoinRequest>;
     joinRequests(): Promise<core.JoinRequest[]>;
     decideRequest(request: core.JoinRequest, accept: boolean): Promise<void>;
-    /** Whether this device has the keys of its person. A second device gets them from the first. */
+    /**
+     * The databases of the tenant that this device has something of, each with how many changes are not on the server yet.
+     * There may be more on the server.
+     */
+    databases(): Promise<core.LocalDatabase[]>;
+    /**
+     * Deletes a database from this device, with its files and what drafts changed in it. It stays on the server and with
+     * others, and comes back when `sync` gets its name. Fails if there are changes that are not on the server, unless
+     * `unsentToo`: they are lost then.
+     */
+    deleteDatabase(name: string, { unsentToo }?: {
+        unsentToo?: boolean | undefined;
+    }): Promise<void>;
+    /**
+     * Deletes all of the tenant from this device, also the keys. The server and others keep what they have, but this
+     * device has to join again. Fails if there are changes that are not on the server, or if this device founded the
+     * tenant and so has the only keys of its administrator, unless `anyway`. Then nothing can be done with this object.
+     */
+    deleteFromDevice({ anyway }?: {
+        anyway?: boolean | undefined;
+    }): Promise<void>;
+    /**
+     * Whether this device may add others of the same person. Administrators can take that right.
+     */
+    canAddDevices(): Promise<boolean>;
+    /**
+     * Lets another device of the same person in, without an administrator, and gives it the keys. `request` is what
+     * `requestToJoin` returned there. Whoever has that device can read all that this person can, so take the request
+     * from its screen, or compare the code of `readRequest` first.
+     */
+    addOwnDevice(request: string): Promise<void>;
+    /**
+     * Those that were added with `addOwnDevice`.
+     */
+    ownDevices(): Promise<core.OwnDevice[]>;
+    /**
+     * From the next `sync` on it gets nothing any more. If it was stolen, an administrator has to remove it: it can add
+     * devices itself.
+     */
+    removeOwnDevice(device: core.OwnDevice): Promise<void>;
+    /** Whether this device has the keys of its person. If an administrator let it in, another one has to approve it. */
     isApproved(): Promise<boolean>;
     waitingDevices(): Promise<core.OwnDevice[]>;
     decideDevice(device: core.OwnDevice, approve: boolean): Promise<void>;

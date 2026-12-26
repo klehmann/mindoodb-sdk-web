@@ -13,6 +13,8 @@ export interface SyncProgress {
 export interface SyncResult {
     received: number;
     sent: number;
+    /** The server did not take them, because of the rights there. They stay on this device. */
+    refused: number;
     /** What came goes on being there, and the next sync goes on from here. */
     cancelled: boolean;
 }
@@ -23,6 +25,12 @@ export interface Device {
     label: string;
     isMine: boolean;
     isNearby: boolean;
+}
+/** A database of which there is something on this device. */
+export interface LocalDatabase {
+    name: string;
+    /** So many changes of documents and files are not on the server, also those in drafts. */
+    unsent: number;
 }
 export interface OwnDevice {
     id: string;
@@ -38,6 +46,8 @@ export interface JoinRequest {
     code: string;
     /** It came through the link of this very person. */
     isProven: boolean;
+    /** It names the person at this device, who can add it without an administrator: `addOwnDevice`. */
+    isOwnName: boolean;
     /** Why it cannot be accepted. Empty if it can. */
     problems: string[];
 }
@@ -56,6 +66,8 @@ export declare const newPassword: () => string;
 export declare const hasTenant: (dir: string) => Promise<boolean>;
 export declare function setStorage(_: string, storage: Storage): Promise<void>;
 export declare const askToJoin: (dir: string, link: string, name: string, password: string, device: string) => Promise<string>;
+export declare const requestToJoin: (dir: string, name: string, password: string, device: string) => Promise<string>;
+export declare const waitingRequest: (dir: string) => Promise<string | undefined>;
 export declare const waitingCode: (dir: string) => Promise<string | undefined>;
 /** What the worker says about an open tenant. */
 interface About {
@@ -66,7 +78,7 @@ interface About {
 }
 export declare const createTenant: (dir: string, label: string, name: string, password: string) => Promise<Mindoo>;
 export declare const openTenant: (dir: string, password: string) => Promise<Mindoo>;
-export declare function enter(dir: string, password: string): Promise<Mindoo | undefined>;
+export declare function enter(dir: string, password: string, server?: string): Promise<Mindoo | undefined>;
 export declare class Mindoo {
     constructor(about: About);
     private about;
@@ -115,12 +127,20 @@ export declare class Mindoo {
     server: () => Promise<string | undefined>;
     changePassword: (old: string, next: string) => Promise<void>;
     publish: (url: string, user?: string, password?: string) => Promise<void>;
-    invite: (label: string | undefined, days: number) => Promise<string>;
+    invite: (label: string | undefined, days: number, person?: string) => Promise<string>;
     joinRequests: () => Promise<JoinRequest[]>;
+    readRequest: (text: string) => Promise<JoinRequest>;
     decideJoinRequest: (id: string, accept: boolean) => Promise<void>;
     isApproved: () => Promise<boolean>;
     waitingDevices: () => Promise<OwnDevice[]>;
     decideDevice: (id: string, approve: boolean) => Promise<void>;
+    databases: () => Promise<LocalDatabase[]>;
+    deleteDatabase: (db: string, unsentToo: boolean) => Promise<void>;
+    deleteTenant: (anyway: boolean) => Promise<void>;
+    canAddDevices: () => Promise<boolean>;
+    addOwnDevice: (request: string) => Promise<void>;
+    ownDevices: () => Promise<OwnDevice[]>;
+    removeOwnDevice: (id: string) => Promise<void>;
     pause: () => Promise<void>;
     changes: (db: string) => Promise<Changes>;
     queryChanges: (db: string, query: string) => Promise<Changes>;

@@ -66,11 +66,13 @@ export async function setStorage(_, storage) {
         throw new Error('In browsers everything is encrypted.');
 }
 export const askToJoin = (dir, link, name, password, device) => ask('askToJoin', [dir, link, name, password, device]);
+export const requestToJoin = (dir, name, password, device) => ask('requestToJoin', [dir, name, password, device]);
+export const waitingRequest = (dir) => ask('waitingRequest', [dir]);
 export const waitingCode = (dir) => ask('waitingCode', [dir]);
 export const createTenant = async (dir, label, name, password) => new Mindoo(await ask('createTenant', [dir, label, name, password]));
 export const openTenant = async (dir, password) => new Mindoo(await ask('openTenant', [dir, password]));
-export async function enter(dir, password) {
-    const about = await ask('enter', [dir, password]);
+export async function enter(dir, password, server) {
+    const about = await ask('enter', [dir, password, server]);
     return about && new Mindoo(about);
 }
 // ---- with one
@@ -128,12 +130,20 @@ export class Mindoo {
     server = () => this.ask('server');
     changePassword = (old, next) => this.ask('changePassword', old, next);
     publish = (url, user, password) => this.ask('publish', url, user, password);
-    invite = (label, days) => this.ask('invite', label, days);
+    invite = (label, days, person) => this.ask('invite', label, days, person);
     joinRequests = () => this.ask('joinRequests');
+    readRequest = (text) => this.ask('readRequest', text);
     decideJoinRequest = (id, accept) => this.ask('decideJoinRequest', id, accept);
     isApproved = () => this.ask('isApproved');
     waitingDevices = () => this.ask('waitingDevices');
     decideDevice = (id, approve) => this.ask('decideDevice', id, approve);
+    databases = () => this.ask('databases');
+    deleteDatabase = (db, unsentToo) => this.ask('deleteDatabase', db, unsentToo);
+    deleteTenant = (anyway) => this.ask('deleteTenant', anyway);
+    canAddDevices = () => this.ask('canAddDevices');
+    addOwnDevice = (request) => this.ask('addOwnDevice', request);
+    ownDevices = () => this.ask('ownDevices');
+    removeOwnDevice = (id) => this.ask('removeOwnDevice', id);
     pause = () => this.ask('pause');
     changes = (db) => Changes.of(this.about.handle, 'changes', db);
     queryChanges = (db, query) => Changes.of(this.about.handle, 'queryChanges', db, query);

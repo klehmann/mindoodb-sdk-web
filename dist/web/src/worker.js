@@ -49,10 +49,12 @@ function opened(app) {
 const without = {
     hasTenant: (dir) => wasm.has_tenant(dir),
     askToJoin: (dir, link, name, password, device) => wasm.ask_to_join(dir, link, name, password, device),
+    requestToJoin: (dir, name, password, device) => wasm.request_to_join(dir, name, password, device),
+    waitingRequest: (dir) => wasm.waiting_request(dir),
     waitingCode: (dir) => wasm.waiting_code(dir),
     createTenant: (dir, label, name, password) => opened(wasm.create_tenant(dir, label, name, password)),
     openTenant: (dir, password) => opened(wasm.open_tenant(dir, password)),
-    enter: (dir, password) => opened(wasm.enter(dir, password)),
+    enter: (dir, password, server) => opened(wasm.enter(dir, password, server)),
     unwatch(number) {
         watches.get(number)?.();
         watches.delete(number);

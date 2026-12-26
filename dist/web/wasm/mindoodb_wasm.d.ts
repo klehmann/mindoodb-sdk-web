@@ -62,7 +62,7 @@ export function ask_to_join(dir: string, link: string, name: string, password: s
 
 export function create_tenant(dir: string, label: string, name: string, password: string): WebApp;
 
-export function enter(dir: string, password: string): WebApp | undefined;
+export function enter(dir: string, password: string, server?: string | null): WebApp | undefined;
 
 /**
  * How many new files there is room for.
@@ -80,6 +80,8 @@ export function listen(changed: Function, progress: Function): void;
 export function new_password(): string;
 
 export function open_tenant(dir: string, password: string): WebApp;
+
+export function request_to_join(dir: string, name: string, password: string, device: string): string;
 
 /**
  * Makes room for that many new files. `use_opfs` leaves room for 128, about 16 databases.
@@ -99,6 +101,8 @@ export function use_opfs(directory: string): Promise<void>;
 
 export function waiting_code(dir: string): string | undefined;
 
+export function waiting_request(dir: string): string | undefined;
+
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
@@ -110,16 +114,18 @@ export interface InitOutput {
     readonly __wbg_webwatch_free: (a: number, b: number) => void;
     readonly ask_to_join: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number, number];
     readonly create_tenant: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
-    readonly enter: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly enter: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly free_opfs: () => [number, number, number];
     readonly has_tenant: (a: number, b: number) => number;
     readonly listen: (a: any, b: any) => void;
     readonly new_password: () => [number, number];
     readonly open_tenant: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly request_to_join: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number, number];
     readonly reserve_opfs: (a: number) => any;
     readonly set_document_budget: (a: number, b: number) => [number, number];
     readonly use_opfs: (a: number, b: number) => any;
     readonly waiting_code: (a: number, b: number) => [number, number, number, number];
+    readonly waiting_request: (a: number, b: number) => [number, number, number, number];
     readonly webapp_about: (a: number) => any;
     readonly webapp_call: (a: number, b: number, c: number, d: any) => [number, number, number];
     readonly webapp_start_sync: (a: number, b: number, c: number) => [number, number];

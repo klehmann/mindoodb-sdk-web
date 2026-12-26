@@ -1,9 +1,9 @@
 {
   "name": "mindoodb-web",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "private": true,
   "description": "MindooDB for browsers, an encrypted database that people share and that works offline.",
-  "license": "UNLICENSED",
+  "license": "Apache-2.0",
   "type": "module",
   "main": "./dist/web/src/index.js",
   "types": "./dist/web/src/index.d.ts",
@@ -16,6 +16,7 @@
     "#core": "./dist/web/src/core.js"
   },
   "files": [
+    "THIRD-PARTY.txt",
     "dist/web/src",
     "dist/web/wasm",
     "dist/react-native/src"
