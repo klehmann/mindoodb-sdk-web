@@ -108,6 +108,7 @@ export class Mindoo {
     changesSince = (db, after, limit) => this.ask('changesSince', db, after, limit);
     aggregate = (db, query) => this.ask('aggregate', db, query);
     view = (db, design, page) => this.ask('view', db, design, page);
+    walk = async (db, design, options) => new ViewWalk(await this.ask('walk', db, design, options));
     setFields = (db, config) => this.ask('setFields', db, config);
     setSearch = (db, config) => this.ask('setSearch', db, config);
     search = (db, words, limit) => this.ask('search', db, words, limit);
@@ -125,6 +126,7 @@ export class Mindoo {
     appendFile = async (db, id, file) => new FileWriter((all) => this.ask('appendFile', db, id, file, all).then(() => file));
     removeFile = (db, id, file) => this.ask('removeFile', db, id, file);
     server = () => this.ask('server');
+    changePassword = (old, next) => this.ask('changePassword', old, next);
     publish = (url, user, password) => this.ask('publish', url, user, password);
     invite = (label, days) => this.ask('invite', label, days);
     joinRequests = () => this.ask('joinRequests');
@@ -240,6 +242,16 @@ export class FileReader {
     length;
     size = () => this.length;
     read = (start, length) => ask('readFile', [start, length], this.handle);
+    uniffiDestroy() {
+        void ask('close', [], this.handle);
+    }
+}
+export class ViewWalk {
+    constructor(handle) {
+        this.handle = handle;
+    }
+    handle;
+    ask = (request) => ask('askWalk', [request], this.handle);
     uniffiDestroy() {
         void ask('close', [], this.handle);
     }

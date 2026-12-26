@@ -83,6 +83,13 @@ export class Tenant {
     server() {
         return this.core.server();
     }
+    /**
+     * Only on this device, and nobody else learns of it. The data stays as it is: the password protects the keys to it.
+     * If the app is ended meanwhile, either the old or the new one is right.
+     */
+    changePassword({ from, to }) {
+        return this.core.changePassword(from, to);
+    }
     /** Puts the tenant on a server. `user` is the identity file of somebody who may create tenants there. */
     publish(url, user) {
         return this.core.publish(url, user?.file, user?.password);

@@ -13,6 +13,7 @@ const PATIENCE = 5000;
 const post = (message, transfer = []) => self.postMessage(message, transfer);
 const apps = new Map();
 const files = new Map();
+const walks = new Map();
 /** What ends each watch. */
 const watches = new Map();
 let handles = 0;
@@ -67,6 +68,12 @@ function run({ call, args, on }) {
             return files.delete(on), file.free();
         return file.read(args[0], args[1]).buffer;
     }
+    const walk = walks.get(on);
+    if (walk) {
+        if (call === 'close')
+            return walks.delete(on), walk.free();
+        return walk.ask(args[0]);
+    }
     const app = apps.get(on);
     if (!app) {
         if (call === 'close')
@@ -80,6 +87,9 @@ function run({ call, args, on }) {
         case 'serverChanges':
             watches.set(args[0], listen(on, args[0]));
             return;
+        case 'walk':
+            walks.set(++handles, app.call(call, args));
+            return handles;
         case 'openFile': {
             const opened = app.call(call, args);
             files.set(++handles, opened);

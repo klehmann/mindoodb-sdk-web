@@ -42,6 +42,13 @@ export class WebSession {
     sync(): Uint32Array;
 }
 
+export class WebWalk {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    ask(request: string): string;
+}
+
 /**
  * Reports changes under its number until it is freed.
  */
@@ -99,6 +106,7 @@ export interface InitOutput {
     readonly __wbg_webapp_free: (a: number, b: number) => void;
     readonly __wbg_webfile_free: (a: number, b: number) => void;
     readonly __wbg_websession_free: (a: number, b: number) => void;
+    readonly __wbg_webwalk_free: (a: number, b: number) => void;
     readonly __wbg_webwatch_free: (a: number, b: number) => void;
     readonly ask_to_join: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number, number];
     readonly create_tenant: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
@@ -124,6 +132,7 @@ export interface InitOutput {
     readonly websession_new: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly websession_set_title: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly websession_sync: (a: number) => [number, number, number, number];
+    readonly webwalk_ask: (a: number, b: number, c: number) => [number, number, number, number];
     readonly rust_sqlite_wasm_abort: () => void;
     readonly rust_sqlite_wasm_assert_fail: (a: number, b: number, c: number, d: number) => void;
     readonly rust_sqlite_wasm_calloc: (a: number, b: number) => number;

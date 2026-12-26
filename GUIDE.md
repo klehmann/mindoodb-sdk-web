@@ -33,7 +33,7 @@ Everything runs in a worker, so the page stays smooth. Some things are different
 
 - **One tab at a time.** In a second one `Tenant.open` fails after five seconds with a message you can show. It works as soon as the
   first one is closed.
-- **The password.** A browser has no keychain. Ask for it, or let a passkey protect it.
+- **The password.** A browser has no keychain. Ask for it, or let a passkey protect it. [What it does](#the-password).
 - **Browsers clean up.** They may delete the data of pages that were not used for long. `keepData()` asks to keep it; what was synced
   comes back in any case.
 - **Files** are `Blob`s: `addFile(id, input.files[0], …)` takes one of any size, `fileAsBlob()` gives you one for a picture or a video.
@@ -120,8 +120,10 @@ If the connection breaks or the app is closed, nothing is lost: the next sync go
 | count, add up, find the smallest | `aggregate(query)` |
 
 And in the sections below: [find words](#words), [find what means the same](#near-in-meaning), [find places](#near-on-the-map),
-[categories with totals](#categories-and-totals), [join documents](#documents-that-belong-together),
-[the history of a document](#history), [try out changes](#drafts), [attach files](#files-that-travel-with-your-documents).
+[categories with totals](#categories-and-totals), also
+[across tenants](#across-tenants), [join documents](#documents-that-belong-together),
+[the history of a document](#history), [try out changes](#drafts), [attach files](#files-that-travel-with-your-documents),
+[where the data is, and in which format](#your-data-on-the-device), [another password](#the-password).
 
 ### Which documents
 
@@ -156,7 +158,8 @@ const open = await db.query({ filter: eq(field('open'), true), text: 'invoice', 
 
 ### Categories and totals
 
-A view sorts documents below categories and adds up. It shows a page at a time, also of a million documents. `toggled` has the categories
+A view sorts documents below categories and adds up: those of one database, of [several](#across-databases-and-after-a-change), or even
+of [several tenants](#across-tenants). It shows a page at a time, also of a million documents. `toggled` has the categories
 somebody opened.
 
 ```ts
@@ -170,6 +173,225 @@ const byCountry = {
 const closed = await people.view(byCountry); // France, Spain, with totals.age
 const open = await people.view(byCountry, { toggled: [closed.rows[1].entry] });
 ```
+
+#### What is in a row
+
+A page has rows in the order of the screen. Each is a category or a document:
+
+| | Category | Document |
+|---|---|---|
+| `isCategory` | true | false |
+| `value` | what it is called; none for documents without one | |
+| `values` | its value and the totals, by the name of the column: sums, or averages with `totalMode: average` | the value of each column, by its name |
+| `totals` | sums of everything below it, open or not | |
+| `isOpen`, `children`, `descendants` | whether it is open, what is directly below it, everything below it | |
+| `level` | 0 at the top, for the indent | the same |
+| `place` | such as `2.1`: the first below the second | the same |
+| `id`, `origin` | for `toggled`, as `entry` | the id of the document and its database |
+
+```ts
+const page = await people.view(byCountry, { openLevels: 1 });
+for (const row of page.rows) {
+  const indent = '  '.repeat(row.level);
+  if (row.isCategory) console.log(indent, row.isOpen ? 'v' : '>', row.value ?? '(none)', row.children, row.totals.age);
+  else console.log(indent, row.values.name, row.values.age);
+}
+```
+
+A date is a text such as `2026-01-31T00:00:00.000Z`. A field with several values files the document below each of them, so its `id` can
+come more than once, while `place` cannot.
+
+#### Open, close, and the next page
+
+Keep the `entry` of each category that somebody opens in a set, and give it as `toggled`. Categories keep theirs when other documents
+come and go. `allOpen` turns it around: everything is open but those in the set. `openLevels: 1` opens the first level, whatever is in it.
+
+```ts
+let toggled: EntryId[] = [];
+const isOpened = (row: ViewRow) => toggled.some((e) => e.id === row.id);
+const tap = (row: ViewRow) => (toggled = isOpened(row) ? toggled.filter((e) => e.id !== row.id) : [...toggled, row.entry]);
+
+const first = await people.view(byCountry, { toggled, count: 100 });
+const second = first.next && (await people.view(byCountry, { toggled, after: first.next, count: 100 }));
+```
+
+A page has at most 1,000 rows. `next` is a place, so rows can move over the edge of a page if something changes between two calls. For a
+list on the screen it is easier to observe one page and make its `count` larger as somebody scrolls.
+
+#### Find a category, a key, a part
+
+These choose among what is directly below `category`, or at the top: categories by their value, documents by the first sorted column.
+Texts compare without case and accents.
+
+```ts
+const spain = await people.view(byCountry, { category: 'Spain' }); // only what is below Spain
+const [row] = (await people.view(byCountry, { key: 'Spain' })).rows; // the category, with its totals
+const ada = (await people.view(byCountry, { category: 'Spain', key: 'Ada' })).rows;
+const a = (await people.view(byCountry, { category: 'Spain', startsWith: 'A' })).rows;
+const part = (await people.view(byCountry, { allOpen: true, from: 'F', to: 'J' })).rows;
+```
+
+- Several category columns, or a value such as `Spain\Madrid`, make categories inside of others. `category` takes the whole way:
+  `Spain\Madrid`. Numbers and dates are written as text there.
+- Keys have the type of the column: a number for numbers, the text above for dates. A range has both ends in it, and one of them can be
+  left out. Text that only starts like the end is behind it: a range to `J` leaves out `Japan`.
+- If there is no such category or key, there are no rows, and no error. So a list on the screen may wait for one.
+- Pages, open categories and `observeView` work in a part as in the whole view.
+
+#### Only some documents
+
+`ids` shows these documents and the categories they are in, in the order of the view: what a search found, or what somebody marked.
+Finding them does not read the rest of the view.
+
+```ts
+const found = (await people.search('tea', 200)).map((hit) => hit.id);
+const page = await people.view(byCountry, { allOpen: true, ids: found });
+```
+
+Totals and `children` of the categories stay those of the whole view. If they should follow, put a `filter` or `text` into the design;
+that makes a view of its own, so it is for conditions that stay and not for every list of ids.
+
+#### Step by step through a view
+
+`view` gives a page. A navigator goes through the view and remembers its place, what is open and what is selected: for the keys of a
+keyboard, "previous" and "next" in an open document, reports, exports, or a selection over many pages.
+
+```ts
+const nav = await people.navigate(byCountry);
+await nav.first(); // France
+await nav.next(); // the next row that somebody would see: Spain, as France is closed
+await nav.firstChild(); // into Spain, although it is closed
+await nav.nextSibling(); // on the same level
+const row = await nav.parent();
+if (!(await nav.next())) console.log('the end, still at', row?.place);
+
+await nav.expandAll();
+for await (const row of nav.rows({ backwards: true })) console.log(row.place); // from the last row up
+const more = await nav.read(20); // the next 20 from where it is
+nav.close();
+```
+
+Each step answers with the row it is at then, or with nothing if there is none. All that there is:
+
+|  |  |
+| --- | --- |
+| Rows that are open, up and down | `first`, `last`, `next`, `previous`, `read`, `rows` |
+| By the tree, open or not | `parent`, `firstChild`, `lastChild`, `nextSibling`, `previousSibling` |
+| To a `place`, or only look | `goTo`; `current`, `rowAt` |
+| Without moving | `category`, `children`, `categories`, `documents`, `root` |
+| Of documents: everywhere it is, in order, ids | `rowsOf`, `sorted`, `documentIds`, `origins` |
+| What is open | `expand`, `collapse`, `expandAll`, `collapseAll`, `expandLevels`, `expansion`, `setExpansion` |
+| What is selected | `select`, `deselect`, `selectAll`, `deselectAll`, `selection`, `setSelection`, `nextSelected`, `previousSelected` |
+
+`navigate` can be told to see less: `category` for what is below one, `only` for categories or for documents, `ids` for some documents
+with their categories. For any other condition, put a `filter` into the design.
+
+**Look up.** `path` is the way to a category, with a value for each level. Categories and documents are found by key, range or beginning,
+as [above](#find-a-category-a-key-a-part), and only these rows are read:
+
+```ts
+const spain = await nav.category(['Spain']);
+if (spain) {
+  const all = await nav.children(spain);
+  const a = await nav.documents({ startsWith: 'A' }, spain);
+  console.log(spain.path, all.length, a[0]?.values);
+}
+const some = await nav.categories({ from: 'F', to: 'J' });
+const ids = await nav.documentIds('people'); // of all documents in the view
+```
+
+**Select.** What is selected stays so, whether it is open or not. "All but these three" is as small as "these three":
+
+```ts
+const here = await nav.current();
+if (here) await nav.select([here.entry], { withCategories: true });
+for await (const row of nav.rows({ selectedOnly: true })) if (!row.isCategory) console.log(row.id);
+const selection = await nav.selection(); // JSON: keep it, and give it to setSelection
+console.log(selection.all, selection.others.length);
+```
+
+**After a change** the navigator is the one thing that has an `update`: it shows new data when you say so, and stays at its row, even if
+others came before it. If that row is gone, the next step goes on from there. `observeView` or `observe` tells you when it is time.
+
+```ts
+const changed = await nav.update();
+console.log(changed.added, changed.removed, (await nav.current())?.place);
+```
+
+**Several categories as one list.** `merge` puts the documents of some categories together, sorted by the columns as if they were in one.
+A document that is in more than one of them comes once:
+
+```ts
+const both = await people.merge(byCountry, [['Spain'], ['France']]);
+const top = await both.page({ count: 50 });
+const rest = await both.page({ after: top.next, count: 50 });
+console.log(rest.rows.length, 'of', await both.count());
+both.close();
+```
+
+All of this also works across databases and tenants, which come next.
+
+#### Across databases, and after a change
+
+`sources` names the databases, each with a `filter` of its own if need be. Without it, it is the database you ask. `origin` of a
+row says which one it comes from.
+
+```ts
+const sales = {
+  columns: [
+    { name: 'customer', isCategory: true, sorting: 'ascending' },
+    { name: 'date', sorting: 'descending' },
+    { name: 'total', totalMode: 'sum' },
+  ],
+  sources: [{ db: 'orders' }, { db: 'offers', filter: "v.eq(v.field('state'), 'open')" }],
+};
+const page = await team.database('orders').view(sales, { allOpen: true });
+const row = page.rows.find((r) => !r.isCategory)!;
+const document = await team.database(row.origin).document(row.id);
+
+await team.database('offers').create({ customer: 'Acme', state: 'open', total: 90 });
+const now = await team.database('orders').view(sales, { allOpen: true }); // has the new offer
+```
+
+**`view` needs no call to update it** (only a [navigator](#step-by-step-through-a-view) does). Every `view` first looks what changed in its databases since the last time, reads only these
+documents, and then gives you the page. Who made the change does not matter: this app, a sync, or another device. The first call with a
+new design reads all documents once. If nobody looks at a view, it costs nothing.
+
+If the list is on the screen, let it follow by itself, as in the next section; that works for changes in any of the `sources`.
+
+#### Across tenants
+
+A source can also be in another tenant, such as another company of a group or a project with partners: one list with common categories
+and totals, although each tenant has its own members, keys and server. No server puts it together, because none could read it. It happens
+here, on a device whose user is in all of them.
+
+Open the tenants in your app, and name them by their `id`. `origin` is a name of your choice for the rows:
+
+```ts
+const north = await Tenant.open(northDirectory, { password });
+const south = await Tenant.open(southDirectory, { password });
+const turnover = {
+  columns: [
+    { name: 'customer', isCategory: true, sorting: 'ascending' },
+    { name: 'total', totalMode: 'sum' },
+  ],
+  sources: [
+    { db: 'orders', origin: 'north' },
+    { db: 'orders', tenant: south.id, origin: 'south' },
+  ],
+};
+const { rows } = await north.database('orders').view(turnover, { allOpen: true });
+for (const row of rows.filter((r) => !r.isCategory)) {
+  const from = row.origin === 'south' ? south : north;
+  console.log(row.origin, await from.database('orders').document(row.id));
+}
+```
+
+- It is up to date like any view, and `observeView` follows changes in all of the tenants. Each of them syncs by itself.
+- Without `origin` it is `<id of the tenant>/<database>` for another tenant.
+- If one of the tenants is not open, `view` says so with an error, and does not show a part as if it were everything.
+- The index of the view is on the device with the data of the tenant that you ask, encrypted with its keys. It also has the columns
+  of rows from the others. No other tenant and no server gets them.
 
 ### Lists that follow
 
@@ -344,3 +566,70 @@ await trips.appendToFile(trip, id, [new TextEncoder().encode(points)]);
 ```
 
 Each `append` is a change of the document, so collect a few seconds of it and not every line.
+
+## Your data on the device
+
+In short: SQLite files with SQLCipher, in a directory of your choice, with keys that the password opens.
+
+### Where it is
+
+Everything is in the *origin private file system* of the browser, in a directory `mindoodb` that only pages of your address can read.
+People do not see it among their files. The names of the files in it are not those below, because the browser keeps a fixed set of them open; the name you
+give in `create` and `open` tells tenants apart in there. "Clear site data" deletes it.
+
+```text
+team/
+  account.json            the person's name and private keys, the address of the server
+  keys.bag                the keys with which documents are encrypted
+  data/<database>/
+    docs/store.db         the documents, as a chain of changes
+    attachments/store.db  files, in pieces; large ones beside it in blobs/
+    *.cache               made from the documents: rows for queries, words, history
+  data/views.cache        rows of views
+```
+
+A few smaller files come and go. A `.cache` can always be made again from the store.
+
+### In which format
+
+The files are [SQLite](https://sqlite.org), and encrypted with [SQLCipher](https://www.zetetic.net/sqlcipher/) (format 4, AES with 256
+bits). Both are in the library; your app needs neither. What is in them is encrypted a second time: each document and file with AES-256-GCM
+and a key of the tenant, as it goes to the server and to other people. So the server never gets a document it could read.
+
+| File | Encrypted with |
+|---|---|
+| private keys in `account.json`, `keys.bag` | a key made from the password (PBKDF2 with SHA-256, 310,000 rounds, then AES-256-GCM) |
+| `store.db`, `*.cache` | SQLCipher, with a key made from the person's private signing key on this device (HKDF) |
+| `documents.cache` | plain SQLite, but each value in it with AES-256-GCM and a key made in the same way |
+| documents and files in a store | the keys in `keys.bag` |
+
+So the password opens the private keys, and these open everything else. Every device of a person has a signing key of its own, therefore
+the files of one device are of no use on another.
+
+Without the password somebody with the files still sees: the names of the databases, how large they are, ids of documents, the person's
+name and the address of the server.
+
+Leave the files to MindooDB. Another program that writes to them would break the chain of signed changes, and their layout may change with
+a version.
+
+### The password
+
+```ts
+await team.changePassword({ from: old, to: another });
+```
+
+This takes a moment, however much data there is, because only `account.json` and `keys.bag` are written again. The tenant stays open. If the
+app is ended in the middle of it, either the old or the new password is right, never neither.
+
+- **It is only for this device.** Each device has its own password; the others and the server do not learn of the change.
+- **It protects from now on.** The keys behind the password stay the same. Who has a copy of the files from before and the old password can
+  still open that copy. It does not lock out a lost device either; an administrator has to revoke that device, which this SDK cannot do yet.
+- **Nobody can reset it.** Without the password the data on this device is lost. If others have the tenant too, delete the directory and
+  join again; another device of the same person must [approve this one](#a-second-device-of-your-own). If this was the only device,
+  everything is lost, also what is on a server, because nobody else has the keys.
+
+### Backups, and deleting it
+
+Browsers have no backup of this data. What was synced comes back from the server after joining again.
+
+What nobody synced is only here. If it matters, sync.

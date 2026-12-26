@@ -95,6 +95,7 @@ export declare class Mindoo {
     changesSince: (db: string, after: string | undefined, limit: number) => Promise<string>;
     aggregate: (db: string, query: string) => Promise<string>;
     view: (db: string, design: string, page: string) => Promise<string>;
+    walk: (db: string, design: string, options: string) => Promise<ViewWalk>;
     setFields: (db: string, config: string) => Promise<void>;
     setSearch: (db: string, config: string) => Promise<void>;
     search: (db: string, words: string, limit: number) => Promise<string>;
@@ -112,6 +113,7 @@ export declare class Mindoo {
     appendFile: (db: string, id: string, file: string) => Promise<FileWriter>;
     removeFile: (db: string, id: string, file: string) => Promise<void>;
     server: () => Promise<string | undefined>;
+    changePassword: (old: string, next: string) => Promise<void>;
     publish: (url: string, user?: string, password?: string) => Promise<void>;
     invite: (label: string | undefined, days: number) => Promise<string>;
     joinRequests: () => Promise<JoinRequest[]>;
@@ -160,6 +162,12 @@ export declare class FileReader {
     read: (start: number, length: number) => Promise<ArrayBuffer>;
     uniffiDestroy(): void;
 }
+export declare class ViewWalk {
+    constructor(handle: number);
+    private handle;
+    ask: (request: string) => Promise<string>;
+    uniffiDestroy(): void;
+}
 export declare class FileWriter {
     constructor(add: (all: Blob) => Promise<string>);
     private add;
@@ -176,4 +184,5 @@ export type MindooLike = Mindoo;
 export type ChangesLike = Changes;
 export type FileReaderLike = FileReader;
 export type FileWriterLike = FileWriter;
+export type ViewWalkLike = ViewWalk;
 export {};

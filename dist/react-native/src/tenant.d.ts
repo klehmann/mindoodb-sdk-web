@@ -77,6 +77,14 @@ export declare class Tenant {
     /** Lets go of the files. Nothing of this tenant can be used afterwards. */
     close(): void;
     server(): Promise<string | undefined>;
+    /**
+     * Only on this device, and nobody else learns of it. The data stays as it is: the password protects the keys to it.
+     * If the app is ended meanwhile, either the old or the new one is right.
+     */
+    changePassword({ from, to }: {
+        from: string;
+        to: string;
+    }): Promise<void>;
     /** Puts the tenant on a server. `user` is the identity file of somebody who may create tenants there. */
     publish(url: string, user?: {
         file: string;

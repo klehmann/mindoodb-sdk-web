@@ -4,6 +4,7 @@ export const memory: WebAssembly.Memory;
 export const __wbg_webapp_free: (a: number, b: number) => void;
 export const __wbg_webfile_free: (a: number, b: number) => void;
 export const __wbg_websession_free: (a: number, b: number) => void;
+export const __wbg_webwalk_free: (a: number, b: number) => void;
 export const __wbg_webwatch_free: (a: number, b: number) => void;
 export const ask_to_join: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number, number];
 export const create_tenant: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
@@ -29,6 +30,7 @@ export const websession_doc_json: (a: number, b: number, c: number) => [number, 
 export const websession_new: (a: number, b: number, c: number, d: number) => [number, number, number];
 export const websession_set_title: (a: number, b: number, c: number, d: number, e: number) => [number, number];
 export const websession_sync: (a: number) => [number, number, number, number];
+export const webwalk_ask: (a: number, b: number, c: number) => [number, number, number, number];
 export const rust_sqlite_wasm_abort: () => void;
 export const rust_sqlite_wasm_assert_fail: (a: number, b: number, c: number, d: number) => void;
 export const rust_sqlite_wasm_calloc: (a: number, b: number) => number;

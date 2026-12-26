@@ -1,6 +1,6 @@
 {
   "name": "mindoodb-web",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "private": true,
   "description": "MindooDB for browsers, an encrypted database that people share and that works offline.",
   "license": "UNLICENSED",

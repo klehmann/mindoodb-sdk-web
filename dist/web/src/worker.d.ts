@@ -3,7 +3,7 @@ export interface Call {
     id: number;
     call: string;
     args: unknown[];
-    /** Of the tenant or the file. */
+    /** Of the tenant, the file or the walk. */
     on?: number;
 }
 export interface Answer {

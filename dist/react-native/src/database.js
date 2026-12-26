@@ -1,5 +1,6 @@
 import * as core from '#core';
 import { follow } from './follow.js';
+import { MergedList, rowOf, ViewNavigator } from './navigator.js';
 import { encodeQuery } from './query.js';
 import { Edits, encodeValues } from './values.js';
 const buffer = (b) => (b.byteLength === b.buffer.byteLength ? b.buffer : b.slice().buffer);
@@ -131,8 +132,18 @@ export class Database {
     async view(design, page = {}) {
         const asked = { toggled: [], allOpen: false, category: null, after: null, count: 50, ...page };
         const { rows, next } = JSON.parse(await this.core.view(this.name, JSON.stringify(design), JSON.stringify(asked)));
-        const row = ({ origin, id, totals, ...r }) => ({ ...r, id, entry: { origin, id }, totals: totals ?? {} });
-        return { rows: rows.map(row), next };
+        return { rows: rows.map(rowOf), next };
+    }
+    /**
+     * To go through a view step by step. `category`: only what is below it; it may also come later. `ids`: only
+     * these documents and the categories they are in.
+     */
+    async navigate(design, options = {}) {
+        return new ViewNavigator(await this.core.walk(this.name, JSON.stringify(design), JSON.stringify(options)));
+    }
+    /** The documents of several categories as one list, sorted as in the view: `[['Spain'], ['France', 'Paris']]`. */
+    async merge(design, categories, { ids } = {}) {
+        return new MergedList(await this.core.walk(this.name, JSON.stringify(design), JSON.stringify({ merge: categories, ids })));
     }
     /** The page now and after every change, until somebody calls what this returns. Easier: `useView`. */
     observeView(design, page, show, failed) {

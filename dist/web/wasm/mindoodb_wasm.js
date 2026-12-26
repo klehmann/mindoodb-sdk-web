@@ -243,6 +243,50 @@ export class WebSession {
 }
 if (Symbol.dispose) WebSession.prototype[Symbol.dispose] = WebSession.prototype.free;
 
+export class WebWalk {
+    static __wrap(ptr) {
+        const obj = Object.create(WebWalk.prototype);
+        obj.__wbg_ptr = ptr;
+        WebWalkFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        WebWalkFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_webwalk_free(ptr, 0);
+    }
+    /**
+     * @param {string} request
+     * @returns {string}
+     */
+    ask(request) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const ptr0 = passStringToWasm0(request, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.webwalk_ask(this.__wbg_ptr, ptr0, len0);
+            var ptr2 = ret[0];
+            var len2 = ret[1];
+            if (ret[3]) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        }
+    }
+}
+if (Symbol.dispose) WebWalk.prototype[Symbol.dispose] = WebWalk.prototype.free;
+
 /**
  * Reports changes under its number until it is freed.
  */
@@ -884,6 +928,10 @@ function __wbg_get_imports() {
             const ret = WebFile.__wrap(arg0);
             return ret;
         },
+        __wbg_webwalk_new: function(arg0) {
+            const ret = WebWalk.__wrap(arg0);
+            return ret;
+        },
         __wbg_webwatch_new: function(arg0) {
             const ret = WebWatch.__wrap(arg0);
             return ret;
@@ -944,6 +992,9 @@ const WebFileFinalization = (typeof FinalizationRegistry === 'undefined')
 const WebSessionFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_websession_free(ptr, 1));
+const WebWalkFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_webwalk_free(ptr, 1));
 const WebWatchFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_webwatch_free(ptr, 1));
