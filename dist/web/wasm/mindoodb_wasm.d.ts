@@ -115,6 +115,8 @@ export function check_packet(packet: Uint8Array | number[]): Uint8Array;
 
 export function create_tenant(dir: string, label: string, name: string, password: string): WebApp;
 
+export function delete_at(dir: string): void;
+
 export function enter(dir: string, password: string, server?: string | null): WebApp | undefined;
 
 /**
@@ -187,6 +189,7 @@ export interface InitOutput {
     readonly check_ahead: (a: number) => void;
     readonly check_packet: (a: number, b: number) => [number, number, number, number];
     readonly create_tenant: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
+    readonly delete_at: (a: number, b: number) => [number, number];
     readonly enter: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly free_opfs: () => [number, number, number];
     readonly has_tenant: (a: number, b: number) => number;

@@ -42,6 +42,25 @@ export interface Attachment {
     mimeType: string;
     size: number;
 }
+/** A file whose words only the app can read; see {@link Database.readFiles}. */
+export interface UnreadFile extends Attachment {
+    docId: string;
+}
+/** Somebody who can read a document that not everybody can read. */
+export interface Reader {
+    /** The name of a person, such as `cn=Anna Smith/o=Acme`, or the key of a device. */
+    id: string;
+    label: string | null;
+    isDevice: boolean;
+}
+/** Two people set the same field without knowing of each other. */
+export interface Conflict {
+    /** Such as `rows[0].name` */
+    field: string;
+    date: Date;
+    /** The one that the document shows comes first. */
+    values: unknown[];
+}
 /** A change of a document. */
 export interface Change {
     id: string;
@@ -140,9 +159,14 @@ export declare class Database<T extends object = Fields> {
     constructor(core: core.MindooLike, name: string);
     private core;
     readonly name: string;
-    /** Returns the id of the new document. */
+    /**
+     * Returns the id of the new document. With `readers` only they and the person at this device can read it, not even
+     * the administrator. They are people of the tenant, by their names.
+     */
     create(fields: {
         [F in keyof T]: unknown;
+    }, { readers }?: {
+        readers?: string[];
     }): Promise<string>;
     /** Undefined if there is no such document. */
     document(id: string): Promise<T | undefined>;
@@ -176,6 +200,42 @@ export declare class Database<T extends object = Fields> {
             [F in keyof T]?: unknown;
         };
     }): Promise<boolean>;
+    private ask;
+    /** Undefined if everybody can read it who can read the database. */
+    readers(id: string): Promise<Reader[] | undefined>;
+    /** They can read all of it from now on, with its history and files. Only for documents that have readers. */
+    addReaders(id: string, ...readers: string[]): Promise<void>;
+    /** They keep what they have, but cannot read what is written from now on. */
+    removeReaders(id: string, ...readers: string[]): Promise<void>;
+    /**
+     * Copies a document into this or another database, also one of another tenant that is open. Returns the id of the
+     * copy. `keepId`: if it is there already, both are merged. `history`: with all changes, and not only as it is now.
+     * `readers`: as in {@link create}.
+     */
+    copy(id: string, to: Database<any>, options?: {
+        keepId?: boolean;
+        history?: boolean;
+        readers?: string[];
+    }): Promise<string>;
+    /** Documents with their history and files, for a file of your own. It is not encrypted: whoever has it can read them. */
+    exportDocuments(ids: string[]): Promise<Uint8Array>;
+    /** Takes in what {@link exportDocuments} returned and returns the ids. What is there already is merged with it. */
+    importDocuments(archive: Uint8Array): Promise<string[]>;
+    /**
+     * The database as it was, only for reading. Dates are what the devices said when they wrote; with `confirmed` only
+     * what a server had received by then counts.
+     */
+    asOf(date: Date, { confirmed }?: {
+        confirmed?: boolean | undefined;
+    }): Database<T>;
+    /** Fields that nobody has decided about yet. Setting such a field decides. Texts and counters merge and have none. */
+    conflicts(id: string): Promise<Conflict[]>;
+    /**
+     * Asks the app for the words in files it has not read yet, such as PDFs, so that {@link search} finds them. For
+     * databases with `enableSearchIn({ files: true })`, before searching or after a sync. `text` returns undefined if
+     * there is nothing to read. If it fails, the file comes again the next time; returns how many those are.
+     */
+    readFiles(text: (file: UnreadFile) => Promise<string | undefined>): Promise<number>;
     /**
      * ```ts
      * await db.query({ filter: gt(field('likes'), 10), sortBy: [{ field: 'title' }], limit: 20 });
@@ -232,10 +292,14 @@ export declare class Database<T extends object = Fields> {
     }): Promise<void>;
     /** Which fields can be searched on this device; none stands for all. To be said at each start. */
     enableSearch(...fields: string[]): Promise<void>;
-    /** `vectors` are fields for {@link Near}. Without `fields` only these are searched. */
-    enableSearchIn({ fields, vectors }: {
+    /**
+     * `vectors` are fields for {@link Near}. Without `fields` only these are searched. `files`: also the words in files,
+     * which the app reads with {@link readFiles}.
+     */
+    enableSearchIn({ fields, vectors, files }: {
         fields?: string[];
         vectors?: string[];
+        files?: boolean;
     }): Promise<void>;
     /** The best documents first. */
     search(words: string, limit?: number): Promise<Hit[]>;

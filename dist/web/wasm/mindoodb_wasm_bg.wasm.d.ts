@@ -14,6 +14,7 @@ export const ask_to_join: (a: number, b: number, c: number, d: number, e: number
 export const check_ahead: (a: number) => void;
 export const check_packet: (a: number, b: number) => [number, number, number, number];
 export const create_tenant: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
+export const delete_at: (a: number, b: number) => [number, number];
 export const enter: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
 export const free_opfs: () => [number, number, number];
 export const has_tenant: (a: number, b: number) => number;

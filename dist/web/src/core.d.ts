@@ -81,6 +81,8 @@ interface About {
 export declare const createTenant: (dir: string, label: string, name: string, password: string) => Promise<Mindoo>;
 export declare const openTenant: (dir: string, password: string) => Promise<Mindoo>;
 /** For an app that keeps the keys itself, see `App::open_with` of the core. */
+/** What a tenant left in `dir`, without its password. Nobody may have it open. */
+export declare const deleteAt: (dir: string) => Promise<void>;
 export declare const openWith: (dir: string, keys: string) => Promise<Mindoo>;
 export declare function enter(dir: string, password: string, server?: string): Promise<Mindoo | undefined>;
 export declare class Mindoo {
@@ -106,6 +108,7 @@ export declare class Mindoo {
     draftChanges: (draft: string, db?: string) => Promise<string>;
     draftDiff: (draft: string, db: string, id: string) => Promise<string>;
     commitDraft: (draft: string, db?: string, docs?: string[]) => Promise<string>;
+    forgetPast: (db: string, at: number) => Promise<void>;
     discardDraft: (draft: string, db?: string, docs?: string[]) => Promise<void>;
     query: (db: string, query: string) => Promise<string>;
     changesSince: (db: string, after: string | undefined, limit: number) => Promise<string>;
@@ -145,9 +148,13 @@ export declare class Mindoo {
     addOwnDevice: (request: string) => Promise<void>;
     ownDevices: () => Promise<OwnDevice[]>;
     removeOwnDevice: (id: string) => Promise<void>;
+    documents: (db: string, request: string) => Promise<string>;
+    exportDocs: (db: string, docs: string[]) => Promise<ArrayBuffer>;
+    importDocs: (db: string, archive: ArrayBuffer) => Promise<string[]>;
     manage: (request: string) => Promise<string>;
     /** The calls of `MindooTenantDirectory`, for a client that uses those. Nothing: there is no such call. */
     directory: (request: string) => Promise<string | undefined>;
+    person: (request: string) => Promise<string | undefined>;
     pause: () => Promise<void>;
     changes: (db: string) => Promise<Changes>;
     queryChanges: (db: string, query: string) => Promise<Changes>;
@@ -162,6 +169,14 @@ export declare class Mindoo {
     entries: (db: string, files: boolean, ids: string[]) => Promise<ArrayBuffer>;
     waitingIds: (db: string, files: boolean) => Promise<string[]>;
     takeReceipts: (db: string, files: boolean, metas: string) => Promise<void>;
+    askStore: (db: string, files: boolean, method: string, args: string) => Promise<string>;
+    isGenuine: (db: string | undefined, entry: Uint8Array) => Promise<boolean>;
+    refusesFromDevice: (db: string, entries: Uint8Array) => Promise<string | undefined>;
+    database: (db: string, request: string) => Promise<string | undefined>;
+    /** Fields and files as one change. `data` has the content of the files, one after the other. */
+    writeDoc: (db: string, id: string, change: string, how: string, data: Blob) => Promise<void>;
+    exportArchive: (db: string, docs: string[], options: string) => Promise<ArrayBuffer>;
+    importArchive: (db: string, files: Uint8Array, options: string, check: boolean) => Promise<any>;
     takeEntries: (db: string, files: boolean, entries: Uint8Array) => Promise<number>;
     changedDocs: (db: string, after: number, limit: number) => Promise<any>;
     docIds: (db: string, deleted: boolean) => Promise<string[]>;

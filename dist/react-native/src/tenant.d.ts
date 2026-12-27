@@ -48,6 +48,11 @@ export declare class Tenant {
     readonly administration: Administration;
     static exists(directory: string): Promise<boolean>;
     /**
+     * Deletes a tenant from this device without its password, such as when nobody knows it any more. What was not synced
+     * is lost. No object of it may be in use.
+     */
+    static delete(directory: string): Promise<void>;
+    /**
      * Founds a tenant, of which this device is the administrator. People read its label; its {@link id}
      * is made here and is unique.
      */

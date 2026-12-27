@@ -579,6 +579,18 @@ export function create_tenant(dir, label, name, password) {
 
 /**
  * @param {string} dir
+ */
+export function delete_at(dir) {
+    const ptr0 = passStringToWasm0(dir, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.delete_at(ptr0, len0);
+    if (ret[1]) {
+        throw takeFromExternrefTable0(ret[0]);
+    }
+}
+
+/**
+ * @param {string} dir
  * @param {string} password
  * @param {string | null} [server]
  * @returns {WebApp | undefined}
@@ -1338,7 +1350,7 @@ function __wbg_get_imports() {
             return ret;
         }, arguments); },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 623, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 624, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
             const ret = makeMutClosure(arg0, arg1, wasm_bindgen_9486f0f8c404d2e2___convert__closures_____invoke___wasm_bindgen_9486f0f8c404d2e2___JsValue__core_9b3796e30d99ddb7___result__Result_____wasm_bindgen_9486f0f8c404d2e2___JsError___true_);
             return ret;
         },

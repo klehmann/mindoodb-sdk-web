@@ -51,6 +51,7 @@ function opened(app) {
 }
 const without = {
     hasTenant: (dir) => wasm.has_tenant(dir),
+    deleteAt: (dir) => wasm.delete_at(dir),
     askToJoin: (dir, link, name, password, device) => wasm.ask_to_join(dir, link, name, password, device),
     requestToJoin: (dir, name, password, device) => wasm.request_to_join(dir, name, password, device),
     waitingRequest: (dir) => wasm.waiting_request(dir),

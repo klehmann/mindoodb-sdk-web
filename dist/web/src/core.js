@@ -94,6 +94,8 @@ export const secondsToWait = (dir) => ask('secondsToWait', [dir]);
 export const createTenant = async (dir, label, name, password) => new Mindoo(await ask('createTenant', [dir, label, name, password]));
 export const openTenant = async (dir, password) => new Mindoo(await ask('openTenant', [dir, password]));
 /** For an app that keeps the keys itself, see `App::open_with` of the core. */
+/** What a tenant left in `dir`, without its password. Nobody may have it open. */
+export const deleteAt = (dir) => ask('deleteAt', [dir]);
 export const openWith = async (dir, keys) => new Mindoo(await ask('openWith', [dir, keys]));
 export async function enter(dir, password, server) {
     const about = await ask('enter', [dir, password, server]);
@@ -129,6 +131,7 @@ export class Mindoo {
     draftChanges = (draft, db) => this.ask('draftChanges', draft, db);
     draftDiff = (draft, db, id) => this.ask('draftDiff', draft, db, id);
     commitDraft = (draft, db, docs) => this.ask('commitDraft', draft, db, docs);
+    forgetPast = (db, at) => this.ask('forgetPast', db, at);
     discardDraft = (draft, db, docs) => this.ask('discardDraft', draft, db, docs);
     query = (db, query) => this.ask('query', db, query);
     changesSince = (db, after, limit) => this.ask('changesSince', db, after, limit);
@@ -168,9 +171,13 @@ export class Mindoo {
     addOwnDevice = (request) => this.ask('addOwnDevice', request);
     ownDevices = () => this.ask('ownDevices');
     removeOwnDevice = (id) => this.ask('removeOwnDevice', id);
+    documents = (db, request) => this.ask('documents', db, request);
+    exportDocs = (db, docs) => this.ask('exportDocs', db, docs);
+    importDocs = (db, archive) => this.ask('importDocs', db, new Uint8Array(archive));
     manage = (request) => this.ask('manage', request);
     /** The calls of `MindooTenantDirectory`, for a client that uses those. Nothing: there is no such call. */
     directory = (request) => this.ask('directory', request);
+    person = (request) => this.ask('person', request);
     pause = () => this.ask('pause');
     changes = (db) => Changes.of(this.about.handle, 'changes', db);
     queryChanges = (db, query) => Changes.of(this.about.handle, 'queryChanges', db, query);
@@ -195,6 +202,14 @@ export class Mindoo {
     entries = (db, files, ids) => this.ask('entries', db, files, ids);
     waitingIds = (db, files) => this.ask('waitingIds', db, files);
     takeReceipts = (db, files, metas) => this.ask('takeReceipts', db, files, metas);
+    askStore = (db, files, method, args) => this.ask('askStore', db, files, method, args);
+    isGenuine = (db, entry) => this.ask('isGenuine', db, entry);
+    refusesFromDevice = (db, entries) => this.ask('refusesFromDevice', db, entries);
+    database = (db, request) => this.ask('database', db, request);
+    /** Fields and files as one change. `data` has the content of the files, one after the other. */
+    writeDoc = (db, id, change, how, data) => this.ask('writeDoc', db, id, change, how, data);
+    exportArchive = (db, docs, options) => this.ask('exportArchive', db, docs, options);
+    importArchive = (db, files, options, check) => this.ask('importArchive', db, files, options, check);
     takeEntries = (db, files, entries) => this.ask('takeEntries', db, files, entries);
     changedDocs = (db, after, limit) => this.ask('changedDocs', db, after, limit);
     docIds = (db, deleted) => this.ask('docIds', db, deleted);

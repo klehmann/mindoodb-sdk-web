@@ -4,7 +4,7 @@ MindooDB is a database that people share: documents and files that are on the de
 through a server that cannot read them. This package has all of it for browsers, with its own small library inside. No other
 program has to run on the device, and no account with anybody is needed.
 
-> **Not public yet.** This repository is private and version 0.0.4 is for trying it out. Names may still change.
+> **Not public yet.** This repository is private and version 0.0.5 is for trying it out. Names may still change.
 
 MindooDB has the [Apache License 2.0](LICENSE): apps with it can be sold, and need not be open. `THIRD-PARTY.txt` has the licences of what is
 built in, such as SQLCipher. Apps have to show these to people, usually on a page "Licences".
@@ -12,7 +12,7 @@ built in, such as SQLCipher. Apps have to show these to people, usually on a pag
 ## Add it to an app
 
 ```sh
-npm install "git+https://github.com/klehmann/mindoodb-sdk-web.git#0.0.4"
+npm install "git+https://github.com/klehmann/mindoodb-sdk-web.git#0.0.5"
 ```
 
 Git has to be able to read this repository. Any browser that has private files with quick access in workers: Chrome and Edge, Safari and
@@ -54,7 +54,7 @@ cd example && npm install && npm run dev
 
 - The data is in the browser's private files, as SQLite with SQLCipher. The password protects the private keys, from which the keys
   of the databases come. [Where it is, the format, another password](GUIDE.md#your-data-on-the-device).
-- 4.3 MB to download once, compressed. The server has to compress the `.wasm` file, or the page loads three times as much.
+- 4.7 MB to download once, compressed. The server has to compress the `.wasm` file, or the page loads three times as much.
 - The page must come from `https` or from `localhost`.
 - One tab at a time has the data open. A second one gets an error that it can show.
 - This is not the package `mindoodb`, which also works in Node.js and shares one database between tabs.
