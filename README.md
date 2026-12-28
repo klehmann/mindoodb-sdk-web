@@ -4,7 +4,7 @@ MindooDB is a database that people share: documents and files that are on the de
 through a server that cannot read them. This package has all of it for browsers, with its own small library inside. No other
 program has to run on the device, and no account with anybody is needed.
 
-> **Not public yet.** This repository is private and version 0.0.5 is for trying it out. Names may still change.
+> **Early version.** Version 0.0.5 is for trying it out. Names may still change.
 
 MindooDB has the [Apache License 2.0](LICENSE): apps with it can be sold, and need not be open. `THIRD-PARTY.txt` has the licences of what is
 built in, such as SQLCipher. Apps have to show these to people, usually on a page "Licences".
@@ -15,7 +15,7 @@ built in, such as SQLCipher. Apps have to show these to people, usually on a pag
 npm install "git+https://github.com/klehmann/mindoodb-sdk-web.git#0.0.5"
 ```
 
-Git has to be able to read this repository. Any browser that has private files with quick access in workers: Chrome and Edge, Safari and
+Any browser that has private files with quick access in workers: Chrome and Edge, Safari and
 Firefox in their current versions. Bundlers have to understand `new Worker(new URL(…, import.meta.url))` and
 `new URL('….wasm', import.meta.url)`; Vite does, with one line of configuration:
 
