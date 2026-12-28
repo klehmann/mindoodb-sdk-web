@@ -258,8 +258,15 @@ export declare class Database<T extends object = Fields> {
         since?: string;
         limit?: number;
     }): Promise<ChangedDocuments<T>>;
-    /** Totals by groups. */
-    aggregate(query: object): Promise<Fields>;
+    /** Totals by groups. `total` is how many documents there are in all of them. */
+    aggregate(query: object): Promise<{
+        groups: {
+            key: unknown[];
+            count: number;
+            totals: Record<string, number>;
+        }[];
+        total: number;
+    }>;
     /**
      * A page of documents below categories. `design` is as in `queryView` of mindoodb. The rows stay on
      * this device, so the next time only reads what changed. Views that nobody asks for any more go by

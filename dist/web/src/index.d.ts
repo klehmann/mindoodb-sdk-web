@@ -1,3 +1,4 @@
+export { useRelay } from './core.ts';
 import type { Attachment, Database } from '../../react-native/src/database.ts';
 export * from '../../react-native/src/index.ts';
 /** A file for `URL.createObjectURL`, to show a picture or play a video. */

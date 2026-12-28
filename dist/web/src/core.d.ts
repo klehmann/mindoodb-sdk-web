@@ -1,4 +1,5 @@
-import type { OnePart } from './worker.ts';
+import { Held, type Watcher } from './line.ts';
+import type { OnePart, With } from './worker.ts';
 export interface SyncProgress {
     /** Of all databases, from 0 to 1. */
     fraction: number;
@@ -19,12 +20,19 @@ export interface SyncResult {
     /** What came goes on being there, and the next sync goes on from here. */
     cancelled: boolean;
 }
-/** Browsers cannot reach other devices directly, so there are none. */
+/** As the original has them. */
+export interface Refusal {
+    id: string;
+    reason: string;
+    rejectionClass: string;
+}
+/** Another device of the tenant that can be reached directly. */
 export interface Device {
     id: string;
     name: string;
     label: string;
     isMine: boolean;
+    /** Never true in a browser, which knows nothing of its network. */
     isNearby: boolean;
 }
 /** A database of which there is something on this device. */
@@ -80,14 +88,19 @@ interface About {
 }
 export declare const createTenant: (dir: string, label: string, name: string, password: string) => Promise<Mindoo>;
 export declare const openTenant: (dir: string, password: string) => Promise<Mindoo>;
-/** For an app that keeps the keys itself, see `App::open_with` of the core. */
-/** What a tenant left in `dir`, without its password. Nobody may have it open. */
+export declare const enter: (dir: string, password: string, server?: string) => Promise<Mindoo | undefined>;
+export declare const recover: (dir: string, password: string, device: string, help: string, server?: string) => Promise<Mindoo | undefined>;
+/** What a tenant left in `dir`, without its password. Whoever has it open loses it. */
 export declare const deleteAt: (dir: string) => Promise<void>;
-export declare const openWith: (dir: string, keys: string) => Promise<Mindoo>;
-export declare function enter(dir: string, password: string, server?: string): Promise<Mindoo | undefined>;
+/** For an app that keeps the keys itself, see `App::open_with` of the core. It is asked for them again when another tab runs it. */
+export declare function openWith(dir: string, keys: () => Promise<string>): Promise<Mindoo>;
 export declare class Mindoo {
-    constructor(about: About);
+    constructor(about: About, held: Held, secret?: {
+        password: string;
+    });
     private about;
+    private held;
+    private secret?;
     private syncing;
     private ask;
     tenantId: () => string;
@@ -161,7 +174,8 @@ export declare class Mindoo {
     viewChanges: (db: string, design: string) => Promise<Changes>;
     serverChanges: () => Promise<Changes>;
     sync(device: string | undefined, dbs: string[]): SyncRun;
-    syncOf(db: string, only: OnePart): SyncRun;
+    /** With `carry` the program connects to an address with `iroh:` itself: it gets the address and a frame for a stream of its own. */
+    syncOf(db: string, only: OnePart, carry?: Watcher['carry']): SyncRun;
     takeKeys: (keys: string) => Promise<void>;
     keysSince: (cursor: number) => Promise<any>;
     entryMetas: (db: string, files: boolean, doc?: string) => Promise<any[]>;
@@ -178,6 +192,9 @@ export declare class Mindoo {
     exportArchive: (db: string, docs: string[], options: string) => Promise<ArrayBuffer>;
     importArchive: (db: string, files: Uint8Array, options: string, check: boolean) => Promise<any>;
     takeEntries: (db: string, files: boolean, entries: Uint8Array) => Promise<number>;
+    readChunks: (db: string, id: string, file: string, entries: Uint8Array) => Promise<ArrayBuffer>;
+    takeDraft: (info: string) => Promise<void>;
+    taken: (what: string, place?: string) => Promise<string | undefined>;
     changedDocs: (db: string, after: number, limit: number) => Promise<any>;
     docIds: (db: string, deleted: boolean) => Promise<string[]>;
     docState: (db: string, id: string) => Promise<any>;
@@ -188,44 +205,55 @@ export declare class Mindoo {
     may: (db: string, what: 'create' | 'change' | 'delete' | 'undelete', id?: string, fields?: string) => Promise<any>;
     createDocWith: (db: string, options: string) => Promise<string>;
     cancelSync(): void;
-    startDirect: (_: Reach, __: string) => Promise<void>;
+    /** The watcher starts it again when the core runs in another tab. */
+    private direct?;
+    startDirect: (reach: Reach, label: string) => Promise<void>;
     stopDirect: () => Promise<void>;
+    private forgetDirect;
     isDirect: () => boolean;
     devices: () => Promise<Device[]>;
 }
+/**
+ * From now on `startDirect` uses this relay, such as `https://relay.example.com`, instead of those of n0. Only devices with
+ * the same one reach each other.
+ */
+export declare const useRelay: (address: string | undefined) => void;
 export declare class Changes {
     private constructor();
     private number;
     private news;
-    static of(handle: number, call: string, ...args: string[]): Promise<Changes>;
+    static of(on: Held, call: string, ...args: string[]): Promise<Changes>;
     private isStopped;
     next(): Promise<boolean>;
     stop(): Promise<void>;
     uniffiDestroy(): void;
 }
 export declare class SyncRun {
-    constructor(handle: number, dbs: string[], over: () => void, only?: OnePart);
+    constructor(on: Held, dbs: string[], over: () => void, only?: With, carry?: Watcher['carry']);
     private steps;
     private end;
     next(): Promise<SyncProgress | undefined>;
-    result(): Promise<SyncResult>;
+    result(): Promise<SyncResult & {
+        refusals?: Refusal[];
+    }>;
     uniffiDestroy(): void;
 }
 export declare class FileReader {
-    constructor({ handle, size }: {
-        handle: number;
-        size: number;
-    });
-    private handle;
+    constructor(held: Held, size: number);
+    private held;
     private length;
     size: () => number;
     read: (start: number, length: number) => Promise<ArrayBuffer>;
     uniffiDestroy(): void;
 }
+/** It remembers what it needs to be at the same place with another core. */
 export declare class ViewWalk {
-    constructor(handle: number);
-    private handle;
-    ask: (request: string) => Promise<string>;
+    private constructor();
+    private held;
+    private marks;
+    private at?;
+    static of(on: Held, args: string[]): Promise<ViewWalk>;
+    ask(request: string): Promise<string>;
     uniffiDestroy(): void;
 }
 export declare class FileWriter {

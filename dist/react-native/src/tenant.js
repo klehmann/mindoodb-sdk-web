@@ -1,5 +1,7 @@
 import * as core from '#core';
+import { AdminKey } from './adminKey.js';
 import { Administration } from './administration.js';
+import { Recovery } from './recovery.js';
 import { Database, toPath } from './database.js';
 import { Draft } from './draft.js';
 import { follow } from './follow.js';
@@ -24,15 +26,20 @@ export class Tenant {
         this.isAdmin = core.isAdmin();
         this.deviceCode = core.deviceCode();
         this.administration = new Administration(core);
+        this.adminKey = new AdminKey(core);
+        this.recovery = new Recovery(core);
     }
     core;
     opened = new Map();
     id;
+    /** When this was opened, also while the key is locked, see {@link adminKey}. */
     isAdmin;
     /** For comparing before another device approves this one. */
     deviceCode;
     /** Members, groups and rights. */
     administration;
+    adminKey;
+    recovery;
     static exists(directory) {
         return core.hasTenant(toPath(directory));
     }
@@ -94,6 +101,16 @@ export class Tenant {
     static async enter(directory, { password, server }) {
         const entered = await core.enter(toPath(directory), password, server);
         return entered && new Tenant(entered);
+    }
+    /**
+     * Makes this device one of somebody who has lost all of theirs, with the `help` of two contacts, see `Recovery.help`, or
+     * with one sheet and its password. `password` is a new one for this device. Undefined if the server wants to be left
+     * alone: then go on with {@link enter}. Contacts are renewed: what the two gave is worthless afterwards.
+     */
+    static async recover(directory, { password, device, help, server, storage = 'encrypted' }) {
+        await core.setStorage(toPath(directory), STORAGE[storage]);
+        const back = await core.recover(toPath(directory), password, device, JSON.stringify(help), server);
+        return back && new Tenant(back);
     }
     /** What people call the tenant. Only members can read it. */
     label() {

@@ -203,7 +203,7 @@ export class Database {
         const { docs, next, more } = JSON.parse(await this.core.changesSince(this.name, since, limit));
         return { docs: docs.map(({ docId, at, ...d }) => ({ ...d, id: docId, date: new Date(at) })), next, more };
     }
-    /** Totals by groups. */
+    /** Totals by groups. `total` is how many documents there are in all of them. */
     async aggregate(query) {
         return JSON.parse(await this.core.aggregate(this.name, JSON.stringify(query)));
     }

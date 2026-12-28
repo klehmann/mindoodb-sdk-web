@@ -1,3 +1,6 @@
+// What the other bindings generate for their platform, for browsers: every call goes to a worker, see line.ts, which is the
+// only place where files can be used without waiting, see worker.ts.
+import { ask, Held, nextNumber, watchers } from './line.js';
 export var Storage;
 (function (Storage) {
     Storage[Storage["Encrypted"] = 0] = "Encrypted";
@@ -11,74 +14,6 @@ export var Reach;
     Reach[Reach["Machine"] = 2] = "Machine";
 })(Reach || (Reach = {}));
 export const takesBlobs = true;
-let worker;
-let broken;
-let count = 0;
-const waiting = new Map();
-const watchers = new Map();
-/** Only this side can start them in every browser, and bundlers find them here. */
-let helpers = [];
-function hire(core, many) {
-    helpers.forEach((h) => h.terminate());
-    helpers = Array.from({ length: many }, () => {
-        const helper = new Worker(new URL('./helper.js', import.meta.url), { type: 'module', name: 'mindoodb-helper' });
-        // Then the core does it alone.
-        helper.onerror = (e) => (e.preventDefault(), core.postMessage({ crew: [] }));
-        return helper;
-    });
-    if (!many)
-        return;
-    const crew = helpers.map((helper) => {
-        const { port1, port2 } = new MessageChannel();
-        helper.postMessage(undefined, [port1]);
-        return port2;
-    });
-    core.postMessage({ crew }, crew);
-}
-function start() {
-    // Bundlers know this form.
-    const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module', name: 'mindoodb' });
-    const end = (e) => {
-        broken = e;
-        waiting.forEach((w) => w.failed(e));
-        waiting.clear();
-    };
-    w.onerror = (e) => end(new Error(e.message || 'The worker of MindooDB could not be started.'));
-    w.onmessage = ({ data }) => {
-        if ('hire' in data)
-            return hire(w, data.hire);
-        if ('watch' in data) {
-            const watcher = watchers.get(data.watch);
-            if (watcher && 'changed' in watcher)
-                watcher.changed();
-            else if (watcher && data.progress)
-                watcher.progressed(data.progress);
-            return;
-        }
-        const asked = waiting.get(data.id);
-        waiting.delete(data.id);
-        if (data.error === undefined)
-            asked?.done(data.value);
-        else {
-            const e = new Error(data.error);
-            asked?.failed(e);
-            // Nothing works after the core itself broke off.
-            if (data.isBroken)
-                end(e);
-        }
-    };
-    return w;
-}
-function ask(call, args = [], on, transfer = []) {
-    if (broken)
-        return Promise.reject(broken);
-    worker ??= start();
-    const id = ++count;
-    return new Promise((done, failed) => {
-        waiting.set(id, { done, failed });
-        worker.postMessage({ id, call, args, on }, transfer);
-    });
-}
 // ---- before there is a tenant
 export const newPassword = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('');
 export const hasTenant = (dir) => ask('hasTenant', [dir]);
@@ -91,31 +26,43 @@ export const requestToJoin = (dir, name, password, device) => ask('requestToJoin
 export const waitingRequest = (dir) => ask('waitingRequest', [dir]);
 export const waitingCode = (dir) => ask('waitingCode', [dir]);
 export const secondsToWait = (dir) => ask('secondsToWait', [dir]);
-export const createTenant = async (dir, label, name, password) => new Mindoo(await ask('createTenant', [dir, label, name, password]));
-export const openTenant = async (dir, password) => new Mindoo(await ask('openTenant', [dir, password]));
-/** For an app that keeps the keys itself, see `App::open_with` of the core. */
-/** What a tenant left in `dir`, without its password. Nobody may have it open. */
+/** `secret` opens it again. */
+async function opened(call, args, dir, secret) {
+    const [held, about] = await Held.of(call !== 'openTenant', (core) => core.send(call, args), (core) => core.send('openTenant', [dir, secret.password]));
+    return about && new Mindoo(about, held, secret);
+}
+export const createTenant = async (dir, label, name, password) => (await opened('createTenant', [dir, label, name, password], dir, { password }));
+export const openTenant = async (dir, password) => (await opened('openTenant', [dir, password], dir, { password }));
+export const enter = (dir, password, server) => opened('enter', [dir, password, server], dir, { password });
+export const recover = (dir, password, device, help, server) => opened('recover', [dir, password, device, help, server], dir, { password });
+/** What a tenant left in `dir`, without its password. Whoever has it open loses it. */
 export const deleteAt = (dir) => ask('deleteAt', [dir]);
-export const openWith = async (dir, keys) => new Mindoo(await ask('openWith', [dir, keys]));
-export async function enter(dir, password, server) {
-    const about = await ask('enter', [dir, password, server]);
-    return about && new Mindoo(about);
+/** For an app that keeps the keys itself, see `App::open_with` of the core. It is asked for them again when another tab runs it. */
+export async function openWith(dir, keys) {
+    const open = async (core) => core.send('openWith', [dir, await keys()]);
+    const [held, about] = await Held.of(false, open, open);
+    return new Mindoo(about, held);
 }
 // ---- with one
 export class Mindoo {
-    constructor(about) {
+    constructor(about, held, secret) {
         this.about = about;
+        this.held = held;
+        this.secret = secret;
     }
     about;
+    held;
+    secret;
     syncing = new Set();
     ask(call, ...args) {
-        return ask(call, args, this.about.handle);
+        return ask(call, args, this.held);
     }
     tenantId = () => this.about.id;
     isAdmin = () => this.about.isAdmin;
     deviceCode = () => this.about.code;
     uniffiDestroy() {
-        void this.ask('close');
+        this.forgetDirect();
+        this.held.close();
     }
     label = () => this.ask('label');
     createDoc = (db, fields) => this.ask('createDoc', db, fields);
@@ -137,7 +84,7 @@ export class Mindoo {
     changesSince = (db, after, limit) => this.ask('changesSince', db, after, limit);
     aggregate = (db, query) => this.ask('aggregate', db, query);
     view = (db, design, page) => this.ask('view', db, design, page);
-    walk = async (db, design, options) => new ViewWalk(await this.ask('walk', db, design, options));
+    walk = (db, design, options) => ViewWalk.of(this.held, [db, design, options]);
     setFields = (db, config) => this.ask('setFields', db, config);
     setSearch = (db, config) => this.ask('setSearch', db, config);
     search = (db, words, limit) => this.ask('search', db, words, limit);
@@ -150,12 +97,20 @@ export class Mindoo {
     file = (db, id, file) => this.ask('file', db, id, file);
     fileRange = (db, id, file, start, end) => this.ask('fileRange', db, id, file, start, end);
     saveFile = (..._) => noPaths();
-    openFile = async (db, id, file) => new FileReader(await this.ask('openFile', db, id, file));
+    openFile = async (db, id, file) => {
+        const open = async (core) => core.send('openFile', [db, id, file], await this.held.at(core));
+        const [held, { size }] = await Held.of(false, open, open);
+        return new FileReader(held, size);
+    };
     writeFile = async (db, id, name, mimeType) => new FileWriter((all) => this.addFile(db, id, name, mimeType, all));
     appendFile = async (db, id, file) => new FileWriter((all) => this.ask('appendFile', db, id, file, all).then(() => file));
     removeFile = (db, id, file) => this.ask('removeFile', db, id, file);
     server = () => this.ask('server');
-    changePassword = (old, next) => this.ask('changePassword', old, next);
+    changePassword = async (old, next) => {
+        await this.ask('changePassword', old, next);
+        if (this.secret)
+            this.secret.password = next;
+    };
     publish = (url, user, password) => this.ask('publish', url, user, password);
     invite = (label, days, person) => this.ask('invite', label, days, person);
     joinRequests = () => this.ask('joinRequests');
@@ -179,19 +134,21 @@ export class Mindoo {
     directory = (request) => this.ask('directory', request);
     person = (request) => this.ask('person', request);
     pause = () => this.ask('pause');
-    changes = (db) => Changes.of(this.about.handle, 'changes', db);
-    queryChanges = (db, query) => Changes.of(this.about.handle, 'queryChanges', db, query);
-    viewChanges = (db, design) => Changes.of(this.about.handle, 'viewChanges', db, design);
-    serverChanges = () => Changes.of(this.about.handle, 'serverChanges');
+    changes = (db) => Changes.of(this.held, 'changes', db);
+    queryChanges = (db, query) => Changes.of(this.held, 'queryChanges', db, query);
+    viewChanges = (db, design) => Changes.of(this.held, 'viewChanges', db, design);
+    serverChanges = () => Changes.of(this.held, 'serverChanges');
     sync(device, dbs) {
-        if (device !== undefined)
-            throw new Error(NOT_DIRECT);
-        const run = new SyncRun(this.about.handle, dbs, () => this.syncing.delete(run));
+        const direct = this.direct?.with;
+        if (device !== undefined && !direct)
+            throw new Error('This device is not connected directly.');
+        const run = new SyncRun(this.held, dbs, () => this.syncing.delete(run), device === undefined ? undefined : { device, direct: direct });
         this.syncing.add(run);
         return run;
     }
-    syncOf(db, only) {
-        const run = new SyncRun(this.about.handle, [db], () => this.syncing.delete(run), only);
+    /** With `carry` the program connects to an address with `iroh:` itself: it gets the address and a frame for a stream of its own. */
+    syncOf(db, only, carry) {
+        const run = new SyncRun(this.held, [db], () => this.syncing.delete(run), { ...only, isCarried: !!carry }, carry);
         this.syncing.add(run);
         return run;
     }
@@ -211,6 +168,9 @@ export class Mindoo {
     exportArchive = (db, docs, options) => this.ask('exportArchive', db, docs, options);
     importArchive = (db, files, options, check) => this.ask('importArchive', db, files, options, check);
     takeEntries = (db, files, entries) => this.ask('takeEntries', db, files, entries);
+    readChunks = (db, id, file, entries) => this.ask('readChunks', db, id, file, entries);
+    takeDraft = (info) => this.ask('takeDraft', info);
+    taken = (what, place) => this.ask('taken', what, place);
     changedDocs = (db, after, limit) => this.ask('changedDocs', db, after, limit);
     docIds = (db, deleted) => this.ask('docIds', db, deleted);
     docState = (db, id) => this.ask('docState', db, id);
@@ -223,12 +183,38 @@ export class Mindoo {
     cancelSync() {
         void this.ask('cancelSync');
     }
-    startDirect = async (_, __) => Promise.reject(new Error(NOT_DIRECT));
-    stopDirect = async () => { };
-    isDirect = () => false;
-    devices = async () => [];
+    /** The watcher starts it again when the core runs in another tab. */
+    direct;
+    startDirect = async (reach, label) => {
+        if (reach !== Reach.Everywhere)
+            throw new Error('A browser reaches other devices only over the internet, with a relay.');
+        const how = [label, relay];
+        const again = () => this.ask('startDirect', ...how);
+        await again();
+        this.forgetDirect();
+        this.direct = { watcher: nextNumber(), with: how };
+        watchers.set(this.direct.watcher, { again });
+    };
+    stopDirect = async () => {
+        if (this.forgetDirect())
+            await this.ask('stopDirect');
+    };
+    forgetDirect() {
+        const was = this.direct;
+        if (was)
+            watchers.delete(was.watcher);
+        this.direct = undefined;
+        return !!was;
+    }
+    isDirect = () => this.direct !== undefined;
+    devices = () => this.ask('devices');
 }
-const NOT_DIRECT = 'Browsers cannot reach other devices directly, only a server.';
+let relay;
+/**
+ * From now on `startDirect` uses this relay, such as `https://relay.example.com`, instead of those of n0. Only devices with
+ * the same one reach each other.
+ */
+export const useRelay = (address) => void (relay = address);
 const noPaths = () => Promise.reject(new Error('Browsers have no paths. Use addFile, which takes a File, and openFile or fileAsBlob.'));
 /** Room for one: whoever is told once looks at everything that changed so far. */
 class Latest {
@@ -258,12 +244,13 @@ export class Changes {
     }
     number;
     news = new Latest();
-    static async of(handle, call, ...args) {
-        const number = ++count;
+    static async of(on, call, ...args) {
+        const number = nextNumber();
         const changes = new Changes(number);
-        watchers.set(number, { changed: () => changes.news.put(true) });
+        const again = () => ask(call, [...args, number], on);
+        watchers.set(number, { changed: () => changes.news.put(true), again });
         try {
-            await ask(call, [...args, number], handle);
+            await again();
         }
         catch (e) {
             watchers.delete(number);
@@ -286,10 +273,10 @@ export class Changes {
     uniffiDestroy() { }
 }
 export class SyncRun {
-    constructor(handle, dbs, over, only) {
-        const number = ++count;
-        watchers.set(number, { progressed: (p) => this.steps.put(p) });
-        this.end = ask('sync', [dbs, number, only], handle).finally(() => {
+    constructor(on, dbs, over, only, carry) {
+        const number = nextNumber();
+        watchers.set(number, { progressed: (p) => this.steps.put(p), carry });
+        this.end = ask('sync', [dbs, number, only], on).finally(() => {
             watchers.delete(number);
             this.steps.end();
             over();
@@ -308,26 +295,63 @@ export class SyncRun {
     uniffiDestroy() { }
 }
 export class FileReader {
-    constructor({ handle, size }) {
-        this.handle = handle;
+    constructor(held, size) {
+        this.held = held;
         this.length = size;
     }
-    handle;
+    held;
     length;
     size = () => this.length;
-    read = (start, length) => ask('readFile', [start, length], this.handle);
+    read = (start, length) => ask('readFile', [start, length], this.held);
     uniffiDestroy() {
-        void ask('close', [], this.handle);
+        this.held.close();
     }
 }
+const MOVES = 'first last next prev nextSibling prevSibling parent firstChild lastChild nextSelected prevSelected goTo goToCursor read'.split(' ');
+/** What an operation replaces. The others that mark something add to it. */
+const MARKS = {
+    select: [],
+    expand: [],
+    expandToLevel: [],
+    selectAll: ['select', 'selectAll', 'setSelection'],
+    setSelection: ['select', 'selectAll', 'setSelection'],
+    expandAll: ['expand', 'expandToLevel', 'expandAll', 'setExpansion'],
+    setExpansion: ['expand', 'expandToLevel', 'expandAll', 'setExpansion'],
+};
+/** It remembers what it needs to be at the same place with another core. */
 export class ViewWalk {
-    constructor(handle) {
-        this.handle = handle;
+    constructor() { }
+    held;
+    marks = [];
+    at;
+    static async of(on, args) {
+        const walk = new ViewWalk();
+        const open = async (core) => core.send('walk', args, await on.at(core));
+        const [held] = await Held.of(false, open, async (core) => {
+            const handle = await open(core);
+            for (const step of [...walk.marks, ...(walk.at ? [walk.at] : [])])
+                await core.send('askWalk', [JSON.stringify(step)], handle);
+            return handle;
+        });
+        walk.held = held;
+        return walk;
     }
-    handle;
-    ask = (request) => ask('askWalk', [request], this.handle);
+    async ask(request) {
+        const answer = await ask('askWalk', [request], this.held);
+        const step = JSON.parse(request);
+        const replaced = MARKS[step.op];
+        if (replaced)
+            this.marks = [...this.marks.filter((m) => !replaced.includes(m.op)), step];
+        if (!MOVES.includes(step.op))
+            return answer;
+        // After it read rows it is at the last one.
+        const row = [JSON.parse(answer)].flat().at(-1);
+        if (row)
+            this.at = row.cursor ? { op: 'goToCursor', cursor: row.cursor } : { op: 'goTo', place: row.place };
+        return answer;
+    }
     uniffiDestroy() {
-        void ask('close', [], this.handle);
+        this.held.close();
     }
 }
 /** Collects the pieces first: the browser keeps large blobs on the disk. */

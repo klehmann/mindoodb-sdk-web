@@ -97,6 +97,70 @@ export class WebApp {
         return takeFromExternrefTable0(ret[0]);
     }
     /**
+     * @returns {Uint8Array}
+     */
+    endpoint_key() {
+        const ret = wasm.webapp_endpoint_key(this.__wbg_ptr);
+        var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        return v1;
+    }
+    /**
+     * Before the next part: `[address, frame]` for an endpoint. It needs `take_answer`.
+     * @returns {Array<any> | undefined}
+     */
+    question() {
+        const ret = wasm.webapp_question(this.__wbg_ptr);
+        return ret;
+    }
+    /**
+     * @param {string} peer
+     * @param {Uint8Array | number[]} frame
+     * @returns {Uint8Array}
+     */
+    reply(peer, frame) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(peer, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArray8ToWasm0(frame, wasm.__wbindgen_malloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.webapp_reply(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v3 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        return v3;
+    }
+    /**
+     * The endpoint with that key has this id. `reply` answers what others ask it.
+     * @param {string} id
+     * @param {string} label
+     */
+    start_direct(id, label) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(label, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.webapp_start_direct(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+        if (ret[1]) {
+            throw takeFromExternrefTable0(ret[0]);
+        }
+    }
+    /**
      * Then `sync_part` until it returns something.
      * @param {string[]} dbs
      */
@@ -109,28 +173,64 @@ export class WebApp {
         }
     }
     /**
-     * One database with one server. The parts are 0 for fetching documents, 1 for sending them, 2 and 3
-     * the same for files.
-     * @param {string} url
+     * As `start_sync`, with another device.
+     * @param {string} id
+     * @param {string[]} dbs
+     */
+    start_sync_device(id, dbs) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArrayJsValueToWasm0(dbs, wasm.__wbindgen_malloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__externref_drop_slice(ptr1, len1); wasm.__wbindgen_free(ptr1, len1 * 4, 4); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.webapp_start_sync_device(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+        if (ret[1]) {
+            throw takeFromExternrefTable0(ret[0]);
+        }
+    }
+    /**
+     * One database with one server, as somebody else with `who`, or with a device. The parts are 0 for fetching documents, 1
+     * for sending them, 2 and 3 the same for files.
+     * @param {string | null | undefined} url
+     * @param {string | null | undefined} who
+     * @param {string | null | undefined} device
      * @param {string} db
      * @param {number} first
      * @param {number} last
      */
-    start_sync_of(url, db, first, last) {
-        const val3 = +first;
-        const val4 = +last;
-        let ptr0, len0, ptr1, len1;
+    start_sync_of(url, who, device, db, first, last) {
+        const val5 = +first;
+        const val6 = +last;
+        let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3;
         try {
-            ptr0 = passStringToWasm0(url, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            ptr0 = isLikeNone(url) ? 0 : passStringToWasm0(url, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
             len0 = WASM_VECTOR_LEN;
-            ptr1 = passStringToWasm0(db, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            ptr1 = isLikeNone(who) ? 0 : passStringToWasm0(who, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
             len1 = WASM_VECTOR_LEN;
+            ptr2 = isLikeNone(device) ? 0 : passStringToWasm0(device, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len2 = WASM_VECTOR_LEN;
+            ptr3 = passStringToWasm0(db, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len3 = WASM_VECTOR_LEN;
         } catch (e) {
+            if (ptr3) { wasm.__wbindgen_free(ptr3, len3 * 1, 1); }
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
             if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
             if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
             throw e;
         }
-        wasm.webapp_start_sync_of(this.__wbg_ptr, ptr0, len0, ptr1, len1, val3, val4);
+        const ret = wasm.webapp_start_sync_of(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, val5, val6);
+        if (ret[1]) {
+            throw takeFromExternrefTable0(ret[0]);
+        }
+    }
+    stop_direct() {
+        wasm.webapp_stop_direct(this.__wbg_ptr);
     }
     /**
      * The batch that takes longer than this many milliseconds is the last one for now.
@@ -152,6 +252,25 @@ export class WebApp {
     sync_waits() {
         const ret = wasm.webapp_sync_waits(this.__wbg_ptr);
         return ret;
+    }
+    /**
+     * The frame that came back, or why none did.
+     * @param {Uint8Array | number[] | null} [frame]
+     * @param {string | null} [error]
+     */
+    take_answer(frame, error) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = isLikeNone(frame) ? 0 : passArray8ToWasm0(frame, wasm.__wbindgen_malloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = isLikeNone(error) ? 0 : passStringToWasm0(error, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        wasm.webapp_take_answer(this.__wbg_ptr, ptr0, len0, ptr1, len1);
     }
     /**
      * In their order. Without an answer they are read here.
@@ -618,18 +737,6 @@ export function enter(dir, password, server) {
 }
 
 /**
- * How many new files there is room for.
- * @returns {number}
- */
-export function free_opfs() {
-    const ret = wasm.free_opfs();
-    if (ret[2]) {
-        throw takeFromExternrefTable0(ret[1]);
-    }
-    return ret[0] >>> 0;
-}
-
-/**
  * @param {string} dir
  * @returns {boolean}
  */
@@ -734,6 +841,42 @@ export function read_packet(packet) {
 
 /**
  * @param {string} dir
+ * @param {string} password
+ * @param {string} device
+ * @param {string} help
+ * @param {string | null} [server]
+ * @returns {WebApp | undefined}
+ */
+export function recover(dir, password, device, help, server) {
+    let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4;
+    try {
+        ptr0 = passStringToWasm0(dir, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passStringToWasm0(password, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = passStringToWasm0(device, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len2 = WASM_VECTOR_LEN;
+        ptr3 = passStringToWasm0(help, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len3 = WASM_VECTOR_LEN;
+        ptr4 = isLikeNone(server) ? 0 : passStringToWasm0(server, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len4 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr4) { wasm.__wbindgen_free(ptr4, len4 * 1, 1); }
+        if (ptr3) { wasm.__wbindgen_free(ptr3, len3 * 1, 1); }
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.recover(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return ret[0] === 0 ? undefined : WebApp.__wrap(ret[0]);
+}
+
+/**
+ * @param {string} dir
  * @param {string} name
  * @param {string} password
  * @param {string} device
@@ -773,16 +916,6 @@ export function request_to_join(dir, name, password, device) {
     } finally {
         wasm.__wbindgen_free(deferred6_0, deferred6_1, 1);
     }
-}
-
-/**
- * Makes room for that many new files. `use_opfs` leaves room for 128, about 16 databases.
- * @param {number} files
- * @returns {Promise<void>}
- */
-export function reserve_opfs(files) {
-    const ret = wasm.reserve_opfs(files);
-    return ret;
 }
 
 /**
@@ -937,9 +1070,6 @@ function __wbg_get_imports() {
             const ret = arg0.call(arg1, arg2);
             return ret;
         }, arguments); },
-        __wbg_close_264222edec0e3164: function(arg0) {
-            arg0.close();
-        },
         __wbg_construct_8670bb4c2b062969: function() { return handleError(function (arg0, arg1) {
             const ret = Reflect.construct(arg0, arg1);
             return ret;
@@ -950,14 +1080,6 @@ function __wbg_get_imports() {
         },
         __wbg_debug_29e5044b8c3730bb: function(arg0) {
             console.debug(arg0);
-        },
-        __wbg_done_57e08d0be6e30c02: function(arg0) {
-            const ret = arg0.done;
-            return ret;
-        },
-        __wbg_entries_643fb9ebab2c33a3: function(arg0) {
-            const ret = arg0.entries();
-            return ret;
         },
         __wbg_error_d1fc0193610e0e39: function(arg0) {
             console.error(arg0);
@@ -1020,10 +1142,6 @@ function __wbg_get_imports() {
             getDataViewMemory0().setInt32((arg0 >>> 0) + 4 * 1, len1, true);
             getDataViewMemory0().setInt32((arg0 >>> 0) + 4 * 0, ptr1, true);
         }, arguments); },
-        __wbg_get_d7176cfb76d71114: function(arg0, arg1) {
-            const ret = arg0[arg1 >>> 0];
-            return ret;
-        },
         __wbg_get_unchecked_e6325ad374eff861: function(arg0, arg1) {
             const ret = arg0[arg1 >>> 0];
             return ret;
@@ -1049,6 +1167,16 @@ function __wbg_get_imports() {
             let result;
             try {
                 result = arg0 instanceof DedicatedWorkerGlobalScope;
+            } catch (_) {
+                result = false;
+            }
+            const ret = result;
+            return ret;
+        },
+        __wbg_instanceof_Error_74e3cca0c4a69161: function(arg0) {
+            let result;
+            try {
+                result = arg0 instanceof Error;
             } catch (_) {
                 result = false;
             }
@@ -1111,6 +1239,14 @@ function __wbg_get_imports() {
             const ret = arg0.localStorage;
             return isLikeNone(ret) ? 0 : addToExternrefTable0(ret);
         }, arguments); },
+        __wbg_message_43d8c8f1d543a349: function(arg0) {
+            const ret = arg0.message;
+            return ret;
+        },
+        __wbg_name_d1fa514fdca6a975: function(arg0) {
+            const ret = arg0.name;
+            return ret;
+        },
         __wbg_navigator_9641ab32fa612dd1: function(arg0) {
             const ret = arg0.navigator;
             return ret;
@@ -1181,10 +1317,6 @@ function __wbg_get_imports() {
             const ret = new Request(getStringFromWasm0(arg0, arg1), arg2);
             return ret;
         }, arguments); },
-        __wbg_next_040cd66fe7246513: function() { return handleError(function (arg0) {
-            const ret = arg0.next();
-            return ret;
-        }, arguments); },
         __wbg_now_463ac581d2fc7ea3: function() {
             const ret = Date.now();
             return ret;
@@ -1195,6 +1327,10 @@ function __wbg_get_imports() {
         },
         __wbg_of_4cc373bef1f715a4: function(arg0, arg1, arg2) {
             const ret = Array.of(arg0, arg1, arg2);
+            return ret;
+        },
+        __wbg_of_e7ea0fcd535c1444: function(arg0, arg1) {
+            const ret = Array.of(arg0, arg1);
             return ret;
         },
         __wbg_open_2053ae7791d71fe8: function() { return handleError(function (arg0, arg1, arg2, arg3, arg4, arg5) {
@@ -1230,10 +1366,6 @@ function __wbg_get_imports() {
             const ret = arg0.read(getArrayU8FromWasm0(arg1, arg2), arg3);
             return ret;
         }, arguments); },
-        __wbg_removeEntry_81c62dd6ae8e3673: function(arg0, arg1, arg2) {
-            const ret = arg0.removeEntry(getStringFromWasm0(arg1, arg2));
-            return ret;
-        },
         __wbg_resolve_dbf78ab4942478b0: function(arg0) {
             const ret = Promise.resolve(arg0);
             return ret;
@@ -1319,13 +1451,6 @@ function __wbg_get_imports() {
         __wbg_truncate_5f8dea9c665ccb45: function() { return handleError(function (arg0, arg1) {
             arg0.truncate(arg1);
         }, arguments); },
-        __wbg_truncate_a0d3eb3d7c2331e0: function() { return handleError(function (arg0, arg1) {
-            arg0.truncate(arg1 >>> 0);
-        }, arguments); },
-        __wbg_value_e0f328965e184931: function(arg0) {
-            const ret = arg0.value;
-            return ret;
-        },
         __wbg_wait_e2865064bee94744: function() { return handleError(function (arg0, arg1, arg2, arg3) {
             const ret = Atomics.wait(arg0, arg1 >>> 0, arg2, arg3);
             return ret;

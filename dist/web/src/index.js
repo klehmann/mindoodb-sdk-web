@@ -1,3 +1,4 @@
+export { useRelay } from './core.js';
 export * from '../../react-native/src/index.js';
 /** A file for `URL.createObjectURL`, to show a picture or play a video. */
 export async function fileAsBlob(db, id, file) {

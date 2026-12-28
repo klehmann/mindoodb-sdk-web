@@ -1,5 +1,7 @@
 import * as core from '#core';
+import { AdminKey } from './adminKey.ts';
 import { Administration } from './administration.ts';
+import { Recovery, type Help } from './recovery.ts';
 import { Database } from './database.ts';
 import { Draft } from './draft.ts';
 import { type Stop } from './follow.ts';
@@ -41,11 +43,14 @@ export declare class Tenant {
     private core;
     private readonly opened;
     readonly id: string;
+    /** When this was opened, also while the key is locked, see {@link adminKey}. */
     readonly isAdmin: boolean;
     /** For comparing before another device approves this one. */
     readonly deviceCode: string;
     /** Members, groups and rights. */
     readonly administration: Administration;
+    readonly adminKey: AdminKey;
+    readonly recovery: Recovery;
     static exists(directory: string): Promise<boolean>;
     /**
      * Deletes a tenant from this device without its password, such as when nobody knows it any more. What was not synced
@@ -95,6 +100,18 @@ export declare class Tenant {
     static enter(directory: string, { password, server }: {
         password: string;
         server?: string;
+    }): Promise<Tenant | undefined>;
+    /**
+     * Makes this device one of somebody who has lost all of theirs, with the `help` of two contacts, see `Recovery.help`, or
+     * with one sheet and its password. `password` is a new one for this device. Undefined if the server wants to be left
+     * alone: then go on with {@link enter}. Contacts are renewed: what the two gave is worthless afterwards.
+     */
+    static recover(directory: string, { password, device, help, server, storage }: {
+        password: string;
+        device: string;
+        help: Help[];
+        server?: string;
+        storage?: Person['storage'];
     }): Promise<Tenant | undefined>;
     /** What people call the tenant. Only members can read it. */
     label(): Promise<string>;

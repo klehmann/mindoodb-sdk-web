@@ -29,15 +29,30 @@ export class WebApp {
      */
     ahead(db: string, after?: number | null): WebAhead | undefined;
     call(name: string, args: Array<any>): any;
+    endpoint_key(): Uint8Array;
+    /**
+     * Before the next part: `[address, frame]` for an endpoint. It needs `take_answer`.
+     */
+    question(): Array<any> | undefined;
+    reply(peer: string, frame: Uint8Array | number[]): Uint8Array;
+    /**
+     * The endpoint with that key has this id. `reply` answers what others ask it.
+     */
+    start_direct(id: string, label: string): void;
     /**
      * Then `sync_part` until it returns something.
      */
     start_sync(dbs: string[]): void;
     /**
-     * One database with one server. The parts are 0 for fetching documents, 1 for sending them, 2 and 3
-     * the same for files.
+     * As `start_sync`, with another device.
      */
-    start_sync_of(url: string, db: string, first: number, last: number): void;
+    start_sync_device(id: string, dbs: string[]): void;
+    /**
+     * One database with one server, as somebody else with `who`, or with a device. The parts are 0 for fetching documents, 1
+     * for sending them, 2 and 3 the same for files.
+     */
+    start_sync_of(url: string | null | undefined, who: string | null | undefined, device: string | null | undefined, db: string, first: number, last: number): void;
+    stop_direct(): void;
     /**
      * The batch that takes longer than this many milliseconds is the last one for now.
      */
@@ -46,6 +61,10 @@ export class WebApp {
      * Between two parts: is there when it makes sense to go on, because the server answered.
      */
     sync_waits(): Promise<any> | undefined;
+    /**
+     * The frame that came back, or why none did.
+     */
+    take_answer(frame?: Uint8Array | number[] | null, error?: string | null): void;
     /**
      * In their order. Without an answer they are read here.
      */
@@ -119,11 +138,6 @@ export function delete_at(dir: string): void;
 
 export function enter(dir: string, password: string, server?: string | null): WebApp | undefined;
 
-/**
- * How many new files there is room for.
- */
-export function free_opfs(): number;
-
 export function has_tenant(dir: string): boolean;
 
 /**
@@ -146,12 +160,9 @@ export function open_with(dir: string, keys: string): WebApp;
  */
 export function read_packet(packet: Uint8Array | number[]): Uint8Array;
 
-export function request_to_join(dir: string, name: string, password: string, device: string): string;
+export function recover(dir: string, password: string, device: string, help: string, server?: string | null): WebApp | undefined;
 
-/**
- * Makes room for that many new files. `use_opfs` leaves room for 128, about 16 databases.
- */
-export function reserve_opfs(files: number): Promise<void>;
+export function request_to_join(dir: string, name: string, password: string, device: string): string;
 
 export function seconds_to_wait(dir: string): number | undefined;
 
@@ -191,15 +202,14 @@ export interface InitOutput {
     readonly create_tenant: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
     readonly delete_at: (a: number, b: number) => [number, number];
     readonly enter: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
-    readonly free_opfs: () => [number, number, number];
     readonly has_tenant: (a: number, b: number) => number;
     readonly listen: (a: any, b: any) => void;
     readonly new_password: () => [number, number];
     readonly open_tenant: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly open_with: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly read_packet: (a: number, b: number) => [number, number, number, number];
+    readonly recover: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number];
     readonly request_to_join: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number, number];
-    readonly reserve_opfs: (a: number) => any;
     readonly seconds_to_wait: (a: number, b: number) => number;
     readonly set_document_budget: (a: number, b: number) => [number, number];
     readonly to_check: (a: number) => number;
@@ -210,10 +220,17 @@ export interface InitOutput {
     readonly webapp_about: (a: number) => any;
     readonly webapp_ahead: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly webapp_call: (a: number, b: number, c: number, d: any) => [number, number, number];
+    readonly webapp_endpoint_key: (a: number) => [number, number];
+    readonly webapp_question: (a: number) => any;
+    readonly webapp_reply: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
+    readonly webapp_start_direct: (a: number, b: number, c: number, d: number, e: number) => [number, number];
     readonly webapp_start_sync: (a: number, b: number, c: number) => [number, number];
-    readonly webapp_start_sync_of: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
+    readonly webapp_start_sync_device: (a: number, b: number, c: number, d: number, e: number) => [number, number];
+    readonly webapp_start_sync_of: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => [number, number];
+    readonly webapp_stop_direct: (a: number) => void;
     readonly webapp_sync_part: (a: number, b: number, c: number) => [number, number, number];
     readonly webapp_sync_waits: (a: number) => any;
+    readonly webapp_take_answer: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly webapp_take_in: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
     readonly webchecks_checked: (a: number, b: number, c: number) => void;
     readonly webchecks_packet: (a: number) => [number, number];
