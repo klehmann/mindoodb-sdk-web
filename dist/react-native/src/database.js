@@ -43,11 +43,12 @@ export class Database {
     // ---- documents
     /**
      * Returns the id of the new document. With `readers` only they and the person at this device can read it, not even
-     * the administrator. They are people of the tenant, by their names.
+     * the administrator. They are people of the tenant, by their names. Or with a `key`, all who have that one: see
+     * `Tenant.keys`.
      */
-    create(fields, { readers } = {}) {
-        if (readers)
-            return this.ask('create', { fields: JSON.parse(encodeValues(fields)), readers });
+    create(fields, { readers, key } = {}) {
+        if (readers || key)
+            return this.ask('create', { fields: JSON.parse(encodeValues(fields)), readers, key });
         return this.core.createDoc(this.name, encodeValues(fields));
     }
     /** Undefined if there is no such document. */
@@ -143,7 +144,7 @@ export class Database {
     // ---- words in files
     /**
      * Asks the app for the words in files it has not read yet, such as PDFs, so that {@link search} finds them. For
-     * databases with `enableSearchIn({ files: true })`, before searching or after a sync. `text` returns undefined if
+     * databases with `enableSearch([], { files: true })`, before searching or after a sync. `text` returns undefined if
      * there is nothing to read. If it fails, the file comes again the next time; returns how many those are.
      */
     async readFiles(text) {
@@ -241,18 +242,15 @@ export class Database {
      * always there. `indexes` make queries fast in databases with very many documents, each for an order or for
      * places: `[['state', 'date'], ['lat', 'lng']]`. To be said at each start.
      */
-    enableQueriesIn({ fields = [], indexes = [] }) {
+    enableQueries(fields = [], { indexes = [] } = {}) {
         return this.core.setFields(this.name, JSON.stringify({ include: fields, indexes }));
     }
-    /** Which fields can be searched on this device; none stands for all. To be said at each start. */
-    enableSearch(...fields) {
-        return this.enableSearchIn({ fields });
-    }
     /**
-     * `vectors` are fields for {@link Near}. Without `fields` only these are searched. `files`: also the words in files,
-     * which the app reads with {@link readFiles}.
+     * Which fields can be searched on this device; none stands for all. To be said at each start. `vectors` are fields for
+     * {@link Near}. Without others only these are searched. `files`: also the words in files, which the app reads with
+     * {@link readFiles}.
      */
-    enableSearchIn({ fields = [], vectors = [], files = false }) {
+    enableSearch(fields = [], { vectors = [], files = false } = {}) {
         return this.core.setSearch(this.name, JSON.stringify({ include: fields, vectors, attachments: files, enabled: files }));
     }
     /** The best documents first. */

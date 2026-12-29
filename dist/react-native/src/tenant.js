@@ -1,6 +1,9 @@
 import * as core from '#core';
 import { AdminKey } from './adminKey.js';
 import { Administration } from './administration.js';
+import { Guests } from './guests.js';
+import { Keys } from './keys.js';
+import { Provisioning } from './provisioning.js';
 import { Recovery } from './recovery.js';
 import { Database, toPath } from './database.js';
 import { Draft } from './draft.js';
@@ -28,6 +31,9 @@ export class Tenant {
         this.administration = new Administration(core);
         this.adminKey = new AdminKey(core);
         this.recovery = new Recovery(core);
+        this.keys = new Keys(core);
+        this.guests = new Guests(core);
+        this.provisioning = new Provisioning(core);
     }
     core;
     opened = new Map();
@@ -40,6 +46,12 @@ export class Tenant {
     administration;
     adminKey;
     recovery;
+    /** Keys for some people of the tenant. */
+    keys;
+    /** Links for people who are not in the tenant. */
+    guests;
+    /** Apps, databases and services that administrators set up for others. */
+    provisioning;
     static exists(directory) {
         return core.hasTenant(toPath(directory));
     }

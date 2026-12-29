@@ -1,5 +1,8 @@
 export { AdminKey } from './adminKey.js';
 export { Administration } from './administration.js';
+export * from './guests.js';
+export * from './keys.js';
+export * from './provisioning.js';
 export { Recovery } from './recovery.js';
 export * from './database.js';
 export * from './draft.js';

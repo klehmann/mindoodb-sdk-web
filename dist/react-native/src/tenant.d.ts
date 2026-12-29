@@ -1,6 +1,9 @@
 import * as core from '#core';
 import { AdminKey } from './adminKey.ts';
 import { Administration } from './administration.ts';
+import { Guests } from './guests.ts';
+import { Keys } from './keys.ts';
+import { Provisioning } from './provisioning.ts';
 import { Recovery, type Help } from './recovery.ts';
 import { Database } from './database.ts';
 import { Draft } from './draft.ts';
@@ -51,6 +54,12 @@ export declare class Tenant {
     readonly administration: Administration;
     readonly adminKey: AdminKey;
     readonly recovery: Recovery;
+    /** Keys for some people of the tenant. */
+    readonly keys: Keys;
+    /** Links for people who are not in the tenant. */
+    readonly guests: Guests;
+    /** Apps, databases and services that administrators set up for others. */
+    readonly provisioning: Provisioning;
     static exists(directory: string): Promise<boolean>;
     /**
      * Deletes a tenant from this device without its password, such as when nobody knows it any more. What was not synced

@@ -76,6 +76,7 @@ export declare const hasTenant: (dir: string) => Promise<boolean>;
 export declare function setStorage(_: string, storage: Storage): Promise<void>;
 export declare const askToJoin: (dir: string, link: string, name: string, password: string, device: string) => Promise<string>;
 export declare const requestToJoin: (dir: string, name: string, password: string, device: string) => Promise<string>;
+export declare const guest: (request: string) => Promise<string>;
 export declare const waitingRequest: (dir: string) => Promise<string | undefined>;
 export declare const waitingCode: (dir: string) => Promise<string | undefined>;
 export declare const secondsToWait: (dir: string) => Promise<number | undefined>;

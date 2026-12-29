@@ -161,6 +161,7 @@ const without = {
     },
     askToJoin: (_, dir, link, name, password, device) => wasm.ask_to_join(dir, link, name, password, device),
     requestToJoin: (_, dir, name, password, device) => wasm.request_to_join(dir, name, password, device),
+    guest: (_, request) => wasm.guest(request),
     waitingRequest: (_, dir) => wasm.waiting_request(dir),
     waitingCode: (_, dir) => wasm.waiting_code(dir),
     secondsToWait: (_, dir) => wasm.seconds_to_wait(dir),
@@ -536,7 +537,8 @@ async function answer(data) {
         post(from, { id, value }, value instanceof ArrayBuffer ? [value] : []);
     }
     catch (e) {
-        const error = e instanceof Error ? e.message : String(e);
+        const panic = e instanceof WebAssembly.RuntimeError ? wasm.last_panic() : undefined;
+        const error = panic ?? (e instanceof Error ? e.message : String(e));
         post(from, { id, error });
         // Nothing works any more. Another tab can start again.
         if (e instanceof WebAssembly.RuntimeError)

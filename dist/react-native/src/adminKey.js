@@ -21,8 +21,8 @@ export class AdminKey {
     }
     core;
     async state() {
-        const { access, until, devices } = await manage(this.core, { do: 'adminKey' });
-        return { access, openUntil: until ? new Date(until) : undefined, devices };
+        const { until, ...state } = await manage(this.core, { do: 'adminKey' });
+        return { ...state, openUntil: until ? new Date(until) : undefined };
     }
     /**
      * Gives each device of the person a part, and returns a sheet to print: with it, one device alone can open the key,

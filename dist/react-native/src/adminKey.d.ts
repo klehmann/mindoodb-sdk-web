@@ -11,6 +11,8 @@ export interface AdminKeyState {
     openUntil?: Date;
     /** The labels of the devices with a part. */
     devices: string[];
+    /** It is the key of whoever founded the tenant, which can make others administrators, and not one of this device alone. */
+    isFounder: boolean;
 }
 export interface AdminKeySheet {
     /** To print, best as a QR code: nobody can show it again. */

@@ -1,9 +1,12 @@
 export { AdminKey } from './adminKey.ts';
 export type { AdminAccess, AdminKeyRequest, AdminKeySheet, AdminKeyState } from './adminKey.ts';
 export { Administration } from './administration.ts';
+export * from './guests.ts';
+export * from './keys.ts';
+export * from './provisioning.ts';
 export { Recovery } from './recovery.ts';
 export type { Help, RecoveryContacts, RecoveryProtection } from './recovery.ts';
-export type { Access, AccessCondition, AccessOperation, AccessRule, Member, MemberDevice, MemberGroup, } from './administration.ts';
+export type { Access, AccessCondition, AccessOperation, AccessRule, Admin, AdminRequest, GroupMail, Member, MemberDevice, MemberGroup, Purge, TeamMailbox, TrustedServer, } from './administration.ts';
 export * from './database.ts';
 export * from './draft.ts';
 export { MergedList, ViewNavigator, type RowKeys, type RowMarks, type ViewUpdate } from './navigator.ts';

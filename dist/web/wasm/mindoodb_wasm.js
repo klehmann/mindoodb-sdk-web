@@ -737,6 +737,32 @@ export function enter(dir, password, server) {
 }
 
 /**
+ * What guests do with a link, see `App::guest`.
+ * @param {string} request
+ * @returns {string}
+ */
+export function guest(request) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(request, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.guest(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
  * @param {string} dir
  * @returns {boolean}
  */
@@ -745,6 +771,20 @@ export function has_tenant(dir) {
     const len0 = WASM_VECTOR_LEN;
     const ret = wasm.has_tenant(ptr0, len0);
     return ret !== 0;
+}
+
+/**
+ * Why nothing works any more, with the place in the source. The error itself only says `unreachable`.
+ * @returns {string | undefined}
+ */
+export function last_panic() {
+    const ret = wasm.last_panic();
+    let v1;
+    if (ret[0] !== 0) {
+        v1 = getStringFromWasm0(ret[0], ret[1]);
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    }
+    return v1;
 }
 
 /**

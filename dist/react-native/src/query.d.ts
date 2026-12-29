@@ -3,7 +3,7 @@ export type Expression = {
     readonly kind: string;
 };
 export type Operand = Expression | string | number | boolean | Date | null;
-/** Of the document, also inside of others: `address.city`; see {@link Database.enableQueriesIn}. */
+/** Of the document, also inside of others: `address.city`; see {@link Database.enableQueries}. */
 export declare const field: (path: string) => Expression;
 export declare const eq: (left: Operand, right: Operand) => Expression;
 export declare const neq: (left: Operand, right: Operand) => Expression;
@@ -21,7 +21,7 @@ export declare const endsWith: (text: Operand, end: Operand) => Expression;
 export declare const isOneOf: (value: Operand, values: Operand[]) => Expression;
 export declare const exists: (value: Operand) => Expression;
 export declare const notExists: (value: Operand) => Expression;
-export declare const lower: (value: Operand) => Expression;
+export declare const lowercase: (value: Operand) => Expression;
 /** `special: 'textScore'` has the best first, for a query with `text`, `nearness` the nearest for one with `near`, and `distance` the closest for one with `geo.around`. */
 export type Sort = {
     field: string;
@@ -63,7 +63,7 @@ export interface Geo {
         north: number;
         east: number;
     };
-    /** `lat` and `lng` if not given. For fields inside of others see `enableQueriesIn`. */
+    /** `lat` and `lng` if not given. For fields inside of others see `enableQueries`. */
     fields?: {
         lat: string;
         lng: string;

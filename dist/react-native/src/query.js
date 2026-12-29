@@ -6,7 +6,7 @@ const operand = (value) => {
     return typeof value === 'object' && value !== null ? value : { kind: 'literal', value };
 };
 const operation = (op, args) => ({ kind: 'operation', op, args: args.map(operand) });
-/** Of the document, also inside of others: `address.city`; see {@link Database.enableQueriesIn}. */
+/** Of the document, also inside of others: `address.city`; see {@link Database.enableQueries}. */
 export const field = (path) => ({ kind: 'field', path });
 export const eq = (left, right) => operation('eq', [left, right]);
 export const neq = (left, right) => operation('neq', [left, right]);
@@ -24,7 +24,7 @@ export const endsWith = (text, end) => operation('endsWith', [text, end]);
 export const isOneOf = (value, values) => operation('or', [false, ...values.map((v) => eq(value, v))]);
 export const exists = (value) => operation('exists', [value]);
 export const notExists = (value) => operation('notExists', [value]);
-export const lower = (value) => operation('lower', [value]);
+export const lowercase = (value) => operation('lower', [value]);
 export const encodeQuery = ({ text, near, ...query }) => JSON.stringify({
     ...query,
     ...(text === undefined ? {} : { text: { query: text } }),

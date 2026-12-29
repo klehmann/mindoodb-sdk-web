@@ -138,7 +138,17 @@ export function delete_at(dir: string): void;
 
 export function enter(dir: string, password: string, server?: string | null): WebApp | undefined;
 
+/**
+ * What guests do with a link, see `App::guest`.
+ */
+export function guest(request: string): string;
+
 export function has_tenant(dir: string): boolean;
+
+/**
+ * Why nothing works any more, with the place in the source. The error itself only says `unreachable`.
+ */
+export function last_panic(): string | undefined;
 
 /**
  * `changed` is called with the number of a watch, during a write: it may only take a note. The same
@@ -202,7 +212,9 @@ export interface InitOutput {
     readonly create_tenant: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
     readonly delete_at: (a: number, b: number) => [number, number];
     readonly enter: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
+    readonly guest: (a: number, b: number) => [number, number, number, number];
     readonly has_tenant: (a: number, b: number) => number;
+    readonly last_panic: () => [number, number];
     readonly listen: (a: any, b: any) => void;
     readonly new_password: () => [number, number];
     readonly open_tenant: (a: number, b: number, c: number, d: number) => [number, number, number];

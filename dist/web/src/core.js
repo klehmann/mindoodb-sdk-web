@@ -23,6 +23,7 @@ export async function setStorage(_, storage) {
 }
 export const askToJoin = (dir, link, name, password, device) => ask('askToJoin', [dir, link, name, password, device]);
 export const requestToJoin = (dir, name, password, device) => ask('requestToJoin', [dir, name, password, device]);
+export const guest = (request) => ask('guest', [request]);
 export const waitingRequest = (dir) => ask('waitingRequest', [dir]);
 export const waitingCode = (dir) => ask('waitingCode', [dir]);
 export const secondsToWait = (dir) => ask('secondsToWait', [dir]);
