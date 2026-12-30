@@ -1,6 +1,7 @@
 import * as core from '#core';
 import { manage } from './administration.js';
 import { follow } from './follow.js';
+import { agentOf, agentRuns, encodeHistoryQuery, encodeRange, encodeRuns, encodeSetup, entriesOf, groupOf, historyRows, markOf, setupOf, trendPoints, } from './history.js';
 import { MergedList, rowOf, ViewNavigator } from './navigator.js';
 import { encodeQuery } from './query.js';
 import { Edits, encodeValues } from './values.js';
@@ -44,11 +45,12 @@ export class Database {
     /**
      * Returns the id of the new document. With `readers` only they and the person at this device can read it, not even
      * the administrator. They are people of the tenant, by their names. Or with a `key`, all who have that one: see
-     * `Tenant.keys`.
+     * `Tenant.keys`. With `idPrefix` the id starts with it and `_`: small letters and digits, a letter first, at most ten.
+     * For databases with several kinds of documents, see `idPrefix` of {@link Query}.
      */
-    create(fields, { readers, key } = {}) {
-        if (readers || key)
-            return this.ask('create', { fields: JSON.parse(encodeValues(fields)), readers, key });
+    create(fields, { readers, key, idPrefix } = {}) {
+        if (readers || key !== undefined || idPrefix !== undefined)
+            return this.ask('create', { fields: JSON.parse(encodeValues(fields)), readers, key, idPrefix });
         return this.core.createDoc(this.name, encodeValues(fields));
     }
     /** Undefined if there is no such document. */
@@ -262,7 +264,8 @@ export class Database {
     /** Changes of a document, the oldest first. */
     async history(id, from = 0, limit = 50) {
         const { changes, next } = JSON.parse(await this.core.history(this.name, id, from, limit));
-        return { changes: changes.map(({ at, ...c }) => ({ ...c, date: new Date(at) })), next };
+        const one = ({ at, attribution, ...c }) => ({ ...c, date: new Date(at), ...(attribution ? { agent: agentOf(attribution) } : {}) });
+        return { changes: changes.map(one), next };
     }
     /** The document as it was after a change. */
     async documentAfter(id, change) {
@@ -271,6 +274,62 @@ export class Database {
     /** The document reads as it did after a change. What came in between stays in its history. */
     restore(id, change) {
         return this.core.restoreDoc(this.name, id, change.id);
+    }
+    /**
+     * The same database for an agent that acts for the person at this device: all that is written with it says so, also
+     * files and what is deleted. Others see it in the {@link history}. Works with a database of a draft, too. It says what
+     * your program claims; the signature is still that of this device.
+     *
+     * ```ts
+     * await deals.asAgent({ via: 'mcp', model: 'large-1', runId }).update(id, { state: 'won' });
+     * ```
+     */
+    asAgent(agent) {
+        return new Database(this.core, `agent:${markOf(agent)}/${this.name}`);
+    }
+    // ---- history of all documents
+    /** Undefined if there is no history index. */
+    async historySetup() {
+        return setupOf(await this.ask('historySetup', {}));
+    }
+    /**
+     * Says which fields have a history index, for everybody and also for what was written before: each device builds its
+     * own when somebody asks. What follows here needs it. `null` removes it.
+     */
+    async setHistorySetup(setup) {
+        await this.ask('setHistorySetup', { setup: setup && encodeSetup(setup) });
+    }
+    /** The values that fields had, with who set them and how long they were there. */
+    async queryHistory(query = {}) {
+        return historyRows(await this.ask('queryHistory', { query: encodeHistoryQuery(query) }));
+    }
+    /** What agents did, one entry for each request. Finds those that were marked with {@link asAgent}. */
+    async agentRuns(query = {}) {
+        return agentRuns(await this.ask('agentRuns', { query: encodeRuns(query) }));
+    }
+    /** For how long the field had each of its values. */
+    durations(field, range) {
+        return this.ask('durations', { query: { ...encodeRange(range), field } });
+    }
+    /** From which value to which others the field went. */
+    transitions(field, range) {
+        return this.ask('transitions', { query: { ...encodeRange(range), field } });
+    }
+    /** How many documents there were at the end of each day, week or longer. None for times and groups without documents. */
+    async trend(query) {
+        return trendPoints(await this.ask('trend', { query: encodeRange(query) }));
+    }
+    /** How often fields were changed, the most changed first. Without `fields` all of the setup. */
+    async changeStats(by, { fields, limit, ...range }) {
+        return this.ask('changeStats', { query: { ...encodeRange(range), groupBy: groupOf(by), fields, limit } });
+    }
+    /**
+     * The signed changes that came to this device since the last time, in the order they came, for a log or a check of
+     * your own. Keep `next` for the next time; it is only good for the database on this device. One comes again when a
+     * server has confirmed it, now with `receivedAt`.
+     */
+    async scanEntries({ since, limit = 200 } = {}) {
+        return entriesOf(await this.ask('scanEntries', { since, limit }));
     }
     // ---- files
     async files(id) {

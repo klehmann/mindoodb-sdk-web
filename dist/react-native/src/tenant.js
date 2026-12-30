@@ -117,7 +117,7 @@ export class Tenant {
     /**
      * Makes this device one of somebody who has lost all of theirs, with the `help` of two contacts, see `Recovery.help`, or
      * with one sheet and its password. `password` is a new one for this device. Undefined if the server wants to be left
-     * alone: then go on with {@link enter}. Contacts are renewed: what the two gave is worthless afterwards.
+     * alone: then call this again later. Contacts are renewed: what the two gave is worthless afterwards.
      */
     static async recover(directory, { password, device, help, server, storage = 'encrypted' }) {
         await core.setStorage(toPath(directory), STORAGE[storage]);

@@ -1,6 +1,7 @@
 import * as core from '#core';
 import { type AccessOperation } from './administration.ts';
 import { type Stop } from './follow.ts';
+import type { Agent, AgentRuns, AgentRunsQuery, ChangesBy, ChangeStat, Entries, HistoryCoverage, HistoryQuery, HistoryRange, HistoryRows, HistorySetup, Transition, TrendPoint, TrendQuery, ValueDuration } from './history.ts';
 import { MergedList, ViewNavigator } from './navigator.ts';
 import { type Query } from './query.ts';
 import { Edits, type EditableText, type Fields, type Place } from './values.ts';
@@ -69,6 +70,8 @@ export interface Change {
     /** Empty if the device is not known here. */
     by: string;
     deleted: boolean;
+    /** Who wrote it for them, see {@link Database.asAgent}. */
+    agent?: Agent;
 }
 /** `next` is where the next page starts. */
 export interface History {
@@ -162,13 +165,15 @@ export declare class Database<T extends object = Fields> {
     /**
      * Returns the id of the new document. With `readers` only they and the person at this device can read it, not even
      * the administrator. They are people of the tenant, by their names. Or with a `key`, all who have that one: see
-     * `Tenant.keys`.
+     * `Tenant.keys`. With `idPrefix` the id starts with it and `_`: small letters and digits, a letter first, at most ten.
+     * For databases with several kinds of documents, see `idPrefix` of {@link Query}.
      */
     create(fields: {
         [F in keyof T]: unknown;
-    }, { readers, key }?: {
+    }, { readers, key, idPrefix }?: {
         readers?: string[];
         key?: string;
+        idPrefix?: string;
     }): Promise<string>;
     /** Undefined if there is no such document. */
     document(id: string): Promise<T | undefined>;
@@ -315,6 +320,59 @@ export declare class Database<T extends object = Fields> {
     documentAfter(id: string, change: Change): Promise<T | undefined>;
     /** The document reads as it did after a change. What came in between stays in its history. */
     restore(id: string, change: Change): Promise<void>;
+    /**
+     * The same database for an agent that acts for the person at this device: all that is written with it says so, also
+     * files and what is deleted. Others see it in the {@link history}. Works with a database of a draft, too. It says what
+     * your program claims; the signature is still that of this device.
+     *
+     * ```ts
+     * await deals.asAgent({ via: 'mcp', model: 'large-1', runId }).update(id, { state: 'won' });
+     * ```
+     */
+    asAgent(agent: Agent): Database<T>;
+    /** Undefined if there is no history index. */
+    historySetup(): Promise<HistorySetup | undefined>;
+    /**
+     * Says which fields have a history index, for everybody and also for what was written before: each device builds its
+     * own when somebody asks. What follows here needs it. `null` removes it.
+     */
+    setHistorySetup(setup: HistorySetup | null): Promise<void>;
+    /** The values that fields had, with who set them and how long they were there. */
+    queryHistory(query?: HistoryQuery): Promise<HistoryRows>;
+    /** What agents did, one entry for each request. Finds those that were marked with {@link asAgent}. */
+    agentRuns(query?: AgentRunsQuery): Promise<AgentRuns>;
+    /** For how long the field had each of its values. */
+    durations(field: string, range: HistoryRange): Promise<{
+        values: ValueDuration[];
+        coverage: HistoryCoverage;
+    }>;
+    /** From which value to which others the field went. */
+    transitions(field: string, range: HistoryRange): Promise<{
+        transitions: Transition[];
+        coverage: HistoryCoverage;
+    }>;
+    /** How many documents there were at the end of each day, week or longer. None for times and groups without documents. */
+    trend(query: TrendQuery): Promise<{
+        points: TrendPoint[];
+        coverage: HistoryCoverage;
+    }>;
+    /** How often fields were changed, the most changed first. Without `fields` all of the setup. */
+    changeStats(by: ChangesBy, { fields, limit, ...range }: HistoryRange & {
+        fields?: string[];
+        limit?: number;
+    }): Promise<{
+        stats: ChangeStat[];
+        coverage: HistoryCoverage;
+    }>;
+    /**
+     * The signed changes that came to this device since the last time, in the order they came, for a log or a check of
+     * your own. Keep `next` for the next time; it is only good for the database on this device. One comes again when a
+     * server has confirmed it, now with `receivedAt`.
+     */
+    scanEntries({ since, limit }?: {
+        since?: string;
+        limit?: number;
+    }): Promise<Entries>;
     files(id: string): Promise<Attachment[]>;
     /** Of any size, by its path or `file://` address. Returns the id of the file. */
     addFileFrom(id: string, path: string, { fileName, mimeType }: FileName): Promise<string>;

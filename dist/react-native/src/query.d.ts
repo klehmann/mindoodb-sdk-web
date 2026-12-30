@@ -77,6 +77,8 @@ export interface Query {
     text?: string;
     near?: Near;
     geo?: Geo;
+    /** Only documents whose ids start so, or with one of these; see `idPrefix` of {@link Database.create}. */
+    idPrefix?: string | string[];
     limit?: number;
     offset?: number;
     /** What else queries of MindooDB can do, such as `include` and `related`. */

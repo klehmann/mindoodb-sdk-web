@@ -16,6 +16,8 @@ export interface MemberDevice {
     /** It shall delete the tenant when it connects next. */
     shallWipe: boolean;
     isThis: boolean;
+    /** The `id` of the device that added it. Missing if an administrator let it in. */
+    addedBy?: string;
 }
 export interface MemberGroup {
     name: string;
