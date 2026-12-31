@@ -2,6 +2,8 @@
 // there. Each has a worker that waits: when the tab with the core goes away, the next one starts it, and everybody opens again
 // what they had open.
 import { CORE, DIRECTORY, EVERYBODY, isWrite, PAGE } from './names.js';
+import { MindooError } from '../../react-native/src/mindooError.js';
+const told = ({ message, ...about }) => new MindooError(message, about);
 /** For somebody who has the files to say so. An app with a version from before does not. */
 const PATIENCE = 5000;
 export const page = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -42,7 +44,7 @@ export class Core {
         if (error === undefined)
             asked.done(value);
         else
-            asked.failed(new Error(error));
+            asked.failed(told(error));
     }
     end(e) {
         this.isGone = true;
@@ -140,9 +142,9 @@ function start() {
         isMine = false;
         // Nothing works after the core itself broke off, unless it was for another tab.
         if (data.broken)
-            end(new Error(data.broken));
+            end(told(data.broken));
         else if (data.failed)
-            failed(new Error(data.failed));
+            failed(told(data.failed));
         else if (isNeeded())
             begin();
     };
@@ -161,6 +163,8 @@ function heard(data) {
     }
     else if (data.progress)
         watcher?.progressed?.(data.progress);
+    else if (data.message !== undefined)
+        watcher?.heard?.(data.message);
     else
         watcher?.changed?.();
 }

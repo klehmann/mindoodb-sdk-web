@@ -1,5 +1,5 @@
 import type { SyncProgress } from './core.ts';
-import type { Answer, Call } from './worker.ts';
+import type { Answer, Call, Problem } from './worker.ts';
 export declare const page: string;
 /** The one that runs now, here or in another tab. */
 export declare class Core {
@@ -14,6 +14,7 @@ export declare class Core {
 }
 export interface Watcher {
     changed?: () => void;
+    heard?: (message: string) => void;
     progressed?: (p: SyncProgress) => void;
     /** Brings what comes back for a frame. */
     carry?: (address: string, frame: Uint8Array<ArrayBuffer>) => Promise<Uint8Array>;
@@ -31,8 +32,8 @@ export type ToOwn = {
     hire: number;
 } | {
     over: true;
-    broken?: string;
-    failed?: string;
+    broken?: Problem;
+    failed?: Problem;
 };
 export declare const ask: <T>(call: string, args?: unknown[], on?: Held, transfer?: Transferable[]) => Promise<T>;
 /** An open tenant, file or walk. Each core has another handle for it. */

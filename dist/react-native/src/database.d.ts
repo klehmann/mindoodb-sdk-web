@@ -2,6 +2,7 @@ import * as core from '#core';
 import { type AccessOperation } from './administration.ts';
 import { type Stop } from './follow.ts';
 import type { Agent, AgentRuns, AgentRunsQuery, ChangesBy, ChangeStat, Entries, HistoryCoverage, HistoryQuery, HistoryRange, HistoryRows, HistorySetup, Transition, TrendPoint, TrendQuery, ValueDuration } from './history.ts';
+import { LiveChannel } from './live.ts';
 import { MergedList, ViewNavigator } from './navigator.ts';
 import { type Query } from './query.ts';
 import { Edits, type EditableText, type Fields, type Place } from './values.ts';
@@ -35,6 +36,12 @@ export interface ChangedDocuments<T = Fields> {
     next: string;
     /** There are more right now. */
     more: boolean;
+}
+/** What {@link Database.changeAll} did, by id. */
+export interface BulkChange {
+    changed: string[];
+    /** Missing, deleted, or encrypted with a key that is not here. */
+    skipped: string[];
 }
 /** A file of a document. */
 export interface Attachment {
@@ -194,8 +201,18 @@ export declare class Database<T extends object = Fields> {
     text(id: string, field: Place): Promise<EditableText | undefined>;
     /** `applyDocumentUpdate` of mindoodb for Node.js and browsers. {@link edit} is easier. */
     change(id: string, update: object): Promise<void>;
+    /**
+     * The same for many documents, by id, much faster than one by one. They are written in parts, in this order; of a part
+     * where one fails nothing is written.
+     */
+    changeAll(updates: {
+        id: string;
+        update: object;
+    }[]): Promise<BulkChange>;
     delete(id: string): Promise<void>;
     undelete(id: string): Promise<void>;
+    /** The same for many documents, written like in {@link changeAll}. Skipped are also those that are not deleted. */
+    undeleteAll(ids: string[]): Promise<BulkChange>;
     /**
      * Whether the person at this device may do it, without doing it: for a button that is missing otherwise. `create`
      * with the fields, others with the id of the document, `change` also with the fields that change. Without them it is
@@ -256,6 +273,20 @@ export declare class Database<T extends object = Fields> {
     observe(query: Query, show: (rows: Doc<T>[]) => void, failed?: (e: unknown) => void): Stop;
     /** Something changed, here or by a sync. */
     onChange(changed: () => void, failed?: (e: unknown) => void): Stop;
+    /**
+     * Messages to whoever uses this database right now, such as "is typing" or who looks at what. The server passes them on
+     * encrypted, and nobody keeps them: what has to last belongs in a document. With `key`, one of `Tenant.keys`, only
+     * those get them who listen with the same one.
+     *
+     * ```ts
+     * const live = team.database('chat').live();
+     * const stop = live.onMessage(({ from, kind, data }) => console.log(from, kind, data));
+     * await live.send('typing', { room: 'lobby' });
+     * ```
+     */
+    live({ key }?: {
+        key?: string;
+    }): LiveChannel;
     /**
      * The documents that changed since the last time, each once and as it is now, to keep something else up
      * to date, such as a search index of the system or a server of your own. Keep `next` for the next time;

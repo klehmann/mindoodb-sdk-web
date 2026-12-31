@@ -10,7 +10,7 @@ export const CORE = `${TALK}/core/`;
 /** A page has this one as long as it is there. */
 export const PAGE = `${TALK}/page/`;
 const WRITES = [
-    'guest createTenant enter recover requestToJoin askToJoin deleteAt createDoc updateDoc changeDoc editDoc writeDoc createDocWith deleteDoc undeleteDoc',
+    'guest createTenant enter recover requestToJoin askToJoin deleteAt createDoc updateDoc changeDoc changeDocs editDoc writeDoc createDocWith deleteDoc undeleteDoc undeleteDocs',
     'createDraft commitDraft discardDraft restoreDoc addFile appendFile removeFile changePassword publish invite decideJoinRequest decideDevice',
     'deleteDatabase deleteTenant addOwnDevice removeOwnDevice importDocs importArchive manage directory person database documents askStore',
 ];

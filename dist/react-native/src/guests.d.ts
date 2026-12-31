@@ -1,4 +1,5 @@
 import * as core from '#core';
+import { MindooError } from './mindooError.ts';
 /** What links for guests may do at most. */
 export interface GuestAccess {
     maxDays: number;
@@ -55,10 +56,9 @@ export interface GuestContent {
     files: Required<GuestFile>[];
 }
 /** The PIN was wrong, or the link does not work any more. */
-export declare class GuestRefused extends Error {
+export declare class GuestRefused extends MindooError {
     constructor(message: string, isLocked: boolean, attemptsLeft?: number);
     readonly isLocked: boolean;
-    readonly attemptsLeft?: number;
 }
 /**
  * Links for people who are not in the tenant: to read one document, or to hand some in. Everything stays encrypted on the

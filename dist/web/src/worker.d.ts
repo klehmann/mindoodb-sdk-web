@@ -1,3 +1,4 @@
+import { type ErrorDetails } from '../../react-native/src/mindooError.ts';
 import type { SyncProgress } from './core.ts';
 import { type Question } from './direct.ts';
 export interface Call {
@@ -9,10 +10,14 @@ export interface Call {
     /** The page. */
     from: string;
 }
+/** An error, for the way to the page. */
+export interface Problem extends ErrorDetails {
+    message: string;
+}
 export interface Answer {
     id: number;
     value?: unknown;
-    error?: string;
+    error?: Problem;
     /** There is no answer yet, but from now on something may have happened. */
     isBegun?: true;
 }
@@ -23,6 +28,8 @@ export interface Crew {
 export interface News {
     watch: number;
     progress?: SyncProgress;
+    /** Of `liveMessages`. */
+    message?: string;
     /** The page brings the answer itself, and says `carried` with this number. */
     carry?: {
         id: number;

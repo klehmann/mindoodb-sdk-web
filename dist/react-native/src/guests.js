@@ -1,15 +1,14 @@
 import * as core from '#core';
 import { manage } from './administration.js';
+import { MindooError } from './mindooError.js';
 /** The PIN was wrong, or the link does not work any more. */
-export class GuestRefused extends Error {
+export class GuestRefused extends MindooError {
     constructor(message, isLocked, attemptsLeft) {
-        super(message);
+        super(message, { kind: 'linkRefused', attemptsLeft });
         this.name = 'GuestRefused';
         this.isLocked = isLocked;
-        this.attemptsLeft = attemptsLeft;
     }
     isLocked;
-    attemptsLeft;
 }
 /**
  * Links for people who are not in the tenant: to read one document, or to hand some in. Everything stays encrypted on the

@@ -1,6 +1,7 @@
 export { AdminKey } from './adminKey.ts';
 export type { AdminAccess, AdminKeyRequest, AdminKeySheet, AdminKeyState } from './adminKey.ts';
 export { Administration } from './administration.ts';
+export * from './errors.ts';
 export * from './guests.ts';
 export * from './keys.ts';
 export * from './provisioning.ts';
@@ -10,6 +11,7 @@ export type { Access, AccessCondition, AccessOperation, AccessRule, Admin, Admin
 export * from './database.ts';
 export * from './draft.ts';
 export type { Agent, AgentRun, AgentRuns, AgentRunsQuery, ChangesBy, ChangeStat, Entries, Entry, HistoryCoverage, HistoryQuery, HistoryRange, HistoryRow, HistoryRows, HistorySetup, HistoryTime, Transition, TrendPoint, TrendQuery, ValueDuration, } from './history.ts';
+export { LiveChannel, type LiveMessage } from './live.ts';
 export { MergedList, ViewNavigator, type RowKeys, type RowMarks, type ViewUpdate } from './navigator.ts';
 export * from './query.ts';
 export * from './tenant.ts';

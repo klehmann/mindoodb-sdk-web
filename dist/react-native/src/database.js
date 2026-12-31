@@ -2,6 +2,7 @@ import * as core from '#core';
 import { manage } from './administration.js';
 import { follow } from './follow.js';
 import { agentOf, agentRuns, encodeHistoryQuery, encodeRange, encodeRuns, encodeSetup, entriesOf, groupOf, historyRows, markOf, setupOf, trendPoints, } from './history.js';
+import { LiveChannel } from './live.js';
 import { MergedList, rowOf, ViewNavigator } from './navigator.js';
 import { encodeQuery } from './query.js';
 import { Edits, encodeValues } from './values.js';
@@ -82,11 +83,22 @@ export class Database {
     change(id, update) {
         return this.core.changeDoc(this.name, id, JSON.stringify(update));
     }
+    /**
+     * The same for many documents, by id, much faster than one by one. They are written in parts, in this order; of a part
+     * where one fails nothing is written.
+     */
+    async changeAll(updates) {
+        return JSON.parse(await this.core.changeDocs(this.name, JSON.stringify(updates)));
+    }
     delete(id) {
         return this.core.deleteDoc(this.name, id);
     }
     undelete(id) {
         return this.core.undeleteDoc(this.name, id);
+    }
+    /** The same for many documents, written like in {@link changeAll}. Skipped are also those that are not deleted. */
+    async undeleteAll(ids) {
+        return JSON.parse(await this.core.undeleteDocs(this.name, JSON.stringify(ids)));
     }
     /**
      * Whether the person at this device may do it, without doing it: for a button that is missing otherwise. `create`
@@ -196,6 +208,20 @@ export class Database {
     /** Something changed, here or by a sync. */
     onChange(changed, failed) {
         return follow(() => this.core.changes(this.name), changed, { failed });
+    }
+    /**
+     * Messages to whoever uses this database right now, such as "is typing" or who looks at what. The server passes them on
+     * encrypted, and nobody keeps them: what has to last belongs in a document. With `key`, one of `Tenant.keys`, only
+     * those get them who listen with the same one.
+     *
+     * ```ts
+     * const live = team.database('chat').live();
+     * const stop = live.onMessage(({ from, kind, data }) => console.log(from, kind, data));
+     * await live.send('typing', { room: 'lobby' });
+     * ```
+     */
+    live({ key } = {}) {
+        return new LiveChannel(this.core, this.name, key);
     }
     /**
      * The documents that changed since the last time, each once and as it is now, to keep something else up

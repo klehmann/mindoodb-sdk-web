@@ -71,6 +71,8 @@ export declare enum Reach {
     Machine = 2
 }
 export declare const takesBlobs: boolean;
+/** The worker says so with the kind of the error. */
+export declare const isPanic: (_: unknown) => boolean;
 export declare const newPassword: () => string;
 export declare const hasTenant: (dir: string) => Promise<boolean>;
 export declare function setStorage(_: string, storage: Storage): Promise<void>;
@@ -113,10 +115,12 @@ export declare class Mindoo {
     doc: (db: string, id: string) => Promise<string | undefined>;
     updateDoc: (db: string, id: string, fields: string) => Promise<void>;
     changeDoc: (db: string, id: string, update: string) => Promise<void>;
+    changeDocs: (db: string, updates: string) => Promise<string>;
     editDoc: (db: string, id: string, steps: string, since?: string) => Promise<void>;
     text: (db: string, id: string, field: string) => Promise<string | undefined>;
     deleteDoc: (db: string, id: string) => Promise<void>;
     undeleteDoc: (db: string, id: string) => Promise<void>;
+    undeleteDocs: (db: string, ids: string) => Promise<string>;
     createDraft: (label?: string) => Promise<string>;
     drafts: () => Promise<string>;
     draftChanges: (draft: string, db?: string) => Promise<string>;
@@ -174,6 +178,7 @@ export declare class Mindoo {
     queryChanges: (db: string, query: string) => Promise<Changes>;
     viewChanges: (db: string, design: string) => Promise<Changes>;
     serverChanges: () => Promise<Changes>;
+    liveMessages: (db: string, key?: string) => Promise<Messages>;
     sync(device: string | undefined, dbs: string[]): SyncRun;
     /** With `carry` the program connects to an address with `iroh:` itself: it gets the address and a frame for a stream of its own. */
     syncOf(db: string, only: OnePart, carry?: Watcher['carry']): SyncRun;
@@ -229,6 +234,18 @@ export declare class Changes {
     stop(): Promise<void>;
     uniffiDestroy(): void;
 }
+/** What others send. */
+export declare class Messages {
+    private constructor();
+    private number;
+    private waiting;
+    private news;
+    static of(on: Held, db: string, key?: string): Promise<Messages>;
+    private isStopped;
+    next(): Promise<string | undefined>;
+    stop(): Promise<void>;
+    uniffiDestroy(): void;
+}
 export declare class SyncRun {
     constructor(on: Held, dbs: string[], over: () => void, only?: With, carry?: Watcher['carry']);
     private steps;
@@ -271,6 +288,7 @@ export declare class FileWriter {
 }
 export type MindooLike = Mindoo;
 export type ChangesLike = Changes;
+export type MessagesLike = Messages;
 export type FileReaderLike = FileReader;
 export type FileWriterLike = FileWriter;
 export type ViewWalkLike = ViewWalk;

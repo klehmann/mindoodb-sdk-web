@@ -1,4 +1,4 @@
-const report = (e) => console.error('MindooDB:', e);
+export const report = (e) => console.error('MindooDB:', e);
 /**
  * Calls `tell` after changes, one call after the other, and with `now` also at the beginning. Whatever
  * changes while `tell` is working is told once afterwards.

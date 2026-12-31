@@ -36,7 +36,7 @@ export interface AdminKeyRequest {
  * ```ts
  * const sheet = await phone.adminKey.share(); // after a second device was added: print sheet.code
  *
- * await tablet.adminKey.ask('Let Ben in'); // later, to be administrator for five minutes
+ * await tablet.adminKey.ask('Let Ben in'); // later, to be administrator for five minutes; or `askAndWait`
  * await phone.sync();
  * for (const request of await phone.adminKey.requests()) {
  *   await phone.adminKey.answer(request, true); // only if the person agrees
@@ -49,6 +49,7 @@ export declare class AdminKey {
     constructor(core: core.MindooLike);
     private core;
     state(): Promise<AdminKeyState>;
+    private stateOf;
     /**
      * Gives each device of the person a part, and returns a sheet to print: with it, one device alone can open the key,
      * also a new one after all others were lost. Nobody can show it again. It needs the server, a second device, and the
@@ -65,6 +66,14 @@ export declare class AdminKey {
      * {@link state} has the answer. Nobody answers after ten minutes.
      */
     ask(reason: string): Promise<void>;
+    /**
+     * The same, and waits for the answer, for at most `timeout` milliseconds: ten minutes if nothing is said, then nobody can
+     * answer any more. No `sync` is needed here. `access` is `open` if the person agreed, `refused` if not, and `asked` if
+     * nobody has answered. The other device has to learn of it, see {@link requests}.
+     */
+    askAndWait(reason: string, { timeout }?: {
+        timeout?: number;
+    }): Promise<AdminKeyState>;
     /** Opens the key with the code of the sheet. */
     open(code: string): Promise<void>;
     /** Before the five minutes are over. */

@@ -1,6 +1,7 @@
 // What the other bindings generate for their platform, for browsers: every call goes to a worker, see line.ts, which is the
 // only place where files can be used without waiting, see worker.ts.
 import { ask, Held, nextNumber, watchers } from './line.js';
+import { MindooError } from '../../react-native/src/mindooError.js';
 export var Storage;
 (function (Storage) {
     Storage[Storage["Encrypted"] = 0] = "Encrypted";
@@ -14,12 +15,14 @@ export var Reach;
     Reach[Reach["Machine"] = 2] = "Machine";
 })(Reach || (Reach = {}));
 export const takesBlobs = true;
+/** The worker says so with the kind of the error. */
+export const isPanic = (_) => false;
 // ---- before there is a tenant
 export const newPassword = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('');
 export const hasTenant = (dir) => ask('hasTenant', [dir]);
 export async function setStorage(_, storage) {
     if (storage !== Storage.Encrypted)
-        throw new Error('In browsers everything is encrypted.');
+        throw new MindooError('In browsers everything is encrypted.', { kind: 'invalid' });
 }
 export const askToJoin = (dir, link, name, password, device) => ask('askToJoin', [dir, link, name, password, device]);
 export const requestToJoin = (dir, name, password, device) => ask('requestToJoin', [dir, name, password, device]);
@@ -70,10 +73,12 @@ export class Mindoo {
     doc = (db, id) => this.ask('doc', db, id);
     updateDoc = (db, id, fields) => this.ask('updateDoc', db, id, fields);
     changeDoc = (db, id, update) => this.ask('changeDoc', db, id, update);
+    changeDocs = (db, updates) => this.ask('changeDocs', db, updates);
     editDoc = (db, id, steps, since) => this.ask('editDoc', db, id, steps, since);
     text = (db, id, field) => this.ask('text', db, id, field);
     deleteDoc = (db, id) => this.ask('deleteDoc', db, id);
     undeleteDoc = (db, id) => this.ask('undeleteDoc', db, id);
+    undeleteDocs = (db, ids) => this.ask('undeleteDocs', db, ids);
     createDraft = (label) => this.ask('createDraft', label);
     drafts = () => this.ask('drafts');
     draftChanges = (draft, db) => this.ask('draftChanges', draft, db);
@@ -139,10 +144,11 @@ export class Mindoo {
     queryChanges = (db, query) => Changes.of(this.held, 'queryChanges', db, query);
     viewChanges = (db, design) => Changes.of(this.held, 'viewChanges', db, design);
     serverChanges = () => Changes.of(this.held, 'serverChanges');
+    liveMessages = (db, key) => Messages.of(this.held, db, key);
     sync(device, dbs) {
         const direct = this.direct?.with;
         if (device !== undefined && !direct)
-            throw new Error('This device is not connected directly.');
+            throw new MindooError('This device is not connected directly.', { kind: 'network' });
         const run = new SyncRun(this.held, dbs, () => this.syncing.delete(run), device === undefined ? undefined : { device, direct: direct });
         this.syncing.add(run);
         return run;
@@ -188,7 +194,7 @@ export class Mindoo {
     direct;
     startDirect = async (reach, label) => {
         if (reach !== Reach.Everywhere)
-            throw new Error('A browser reaches other devices only over the internet, with a relay.');
+            throw new MindooError('A browser reaches other devices only over the internet, with a relay.', { kind: 'invalid' });
         const how = [label, relay];
         const again = () => this.ask('startDirect', ...how);
         await again();
@@ -216,7 +222,7 @@ let relay;
  * the same one reach each other.
  */
 export const useRelay = (address) => void (relay = address);
-const noPaths = () => Promise.reject(new Error('Browsers have no paths. Use addFile, which takes a File, and openFile or fileAsBlob.'));
+const noPaths = () => Promise.reject(new MindooError('Browsers have no paths. Use addFile, which takes a File, and openFile or fileAsBlob.', { kind: 'invalid' }));
 /** Room for one: whoever is told once looks at everything that changed so far. */
 class Latest {
     value;
@@ -262,6 +268,54 @@ export class Changes {
     isStopped = false;
     async next() {
         return !this.isStopped && !!(await this.news.next()) && !this.isStopped;
+    }
+    async stop() {
+        if (this.isStopped)
+            return;
+        this.isStopped = true;
+        watchers.delete(this.number);
+        this.news.end();
+        await ask('unwatch', [this.number]);
+    }
+    uniffiDestroy() { }
+}
+/** What others send. */
+export class Messages {
+    constructor(number) {
+        this.number = number;
+    }
+    number;
+    waiting = [];
+    news = new Latest();
+    static async of(on, db, key) {
+        const number = nextNumber();
+        const messages = new Messages(number);
+        const again = () => ask('liveMessages', [db, key, number], on);
+        const heard = (message) => {
+            // Whoever does not even fetch those does not need more.
+            if (messages.waiting.length < 1000)
+                messages.waiting.push(message);
+            messages.news.put(true);
+        };
+        watchers.set(number, { heard, again });
+        try {
+            await again();
+        }
+        catch (e) {
+            watchers.delete(number);
+            throw e;
+        }
+        return messages;
+    }
+    isStopped = false;
+    async next() {
+        while (!this.isStopped) {
+            if (this.waiting.length > 0)
+                return this.waiting.shift();
+            if (!(await this.news.next()))
+                break;
+        }
+        return undefined;
     }
     async stop() {
         if (this.isStopped)

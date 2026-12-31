@@ -1,3 +1,4 @@
+import { MindooError } from './mindooError.js';
 const date = (ms) => (ms == null ? undefined : new Date(ms));
 export const markOf = ({ via, app, tool, model, runId, confirmed }) => JSON.stringify({ kind: 'agent', via, app, tool, model, runId, confirmed });
 export function agentOf(mark) {
@@ -33,7 +34,7 @@ const GROUPS = {
 };
 export function groupOf(by) {
     if (!Object.hasOwn(GROUPS, by))
-        throw new Error(`changes cannot be counted by ${by}`);
+        throw new MindooError(`changes cannot be counted by ${by}`, { kind: 'invalid' });
     return GROUPS[by];
 }
 export const historyRows = ({ rows, total, coverage }) => ({

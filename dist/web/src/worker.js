@@ -1,6 +1,7 @@
 // Runs the core. It does one thing after the other; a sync in parts, so that queries get their turn.
 // A request to the server is waited for here: until it is answered, nothing else happens.
 import init, * as wasm from '../wasm/mindoodb_wasm.js';
+import { MindooError } from '../../react-native/src/mindooError.js';
 import { Direct } from './direct.js';
 import { CORE, DIRECTORY, isWrite, PAGE } from './names.js';
 /** Milliseconds for a part of a sync. One batch is the least. */
@@ -85,7 +86,7 @@ function forgetTenant(s) {
 }
 async function start() {
     if (!navigator.storage?.getDirectory)
-        throw new Error('This browser has no private files for MindooDB.');
+        throw new MindooError('This browser has no private files for MindooDB.', { kind: 'storage' });
     code = (await init(), init.__wbindgen_wasm_module);
     wasm.check_ahead(HELPERS > 0);
     wasm.listen((watch) => {
@@ -95,7 +96,7 @@ async function start() {
     }, (progress) => progressOf && post(progressOf.from, { watch: progressOf.number, progress }));
     // The browser itself only says that it was a "transient reason".
     await navigator.storage.getDirectory().catch(() => {
-        throw new Error('This browser keeps no files here. It may be a private window.');
+        throw new MindooError('This browser keeps no files here. It may be a private window.', { kind: 'storage' });
     });
     for (const began = Date.now();;) {
         try {
@@ -107,6 +108,15 @@ async function start() {
             await new Promise((ok) => setTimeout(ok, 50));
         }
     }
+}
+/** The core's errors have the fields, see `err` in `crates/wasm`. */
+function problem(e) {
+    if (e instanceof WebAssembly.RuntimeError)
+        return { message: wasm.last_panic() ?? e.message, kind: 'bug' };
+    if (!(e instanceof Error))
+        return { message: String(e), kind: 'other' };
+    const { message, kind = 'other', retryAfter, attemptsLeft, isLocked } = e;
+    return { message, kind, retryAfter, attemptsLeft, isLocked };
 }
 /** The files go with it. */
 function leave(why = {}) {
@@ -122,7 +132,7 @@ void navigator.locks.request(DIRECTORY, async () => {
         await start();
     }
     catch (e) {
-        return leave({ failed: e instanceof Error ? e.message : String(e) });
+        return leave({ failed: problem(e) });
     }
     own({ leads: NAME });
     ownPage = await known;
@@ -225,7 +235,7 @@ function run({ call, args, on, from }) {
             return { handle: mine, size: file.size() };
         }
     }
-    const isServer = call === 'serverChanges';
+    const isServer = call === 'serverChanges' || call === 'liveMessages';
     if (!isServer && !WATCHES.includes(call))
         return app.call(call, args);
     const number = args.at(-1);
@@ -234,7 +244,7 @@ function run({ call, args, on, from }) {
     watches.set(mine, watch);
     try {
         if (isServer)
-            watch.end = listen(on, watch);
+            watch.end = listen(on, watch, call === 'liveMessages' ? { db: args[0], key: args[1] } : undefined);
         else {
             const guard = app.call(call, [...args.slice(0, -1), mine]);
             watch.end = () => guard.free();
@@ -323,7 +333,7 @@ async function startDirect(on, label, relay) {
         s.isServed = true;
         direct.serve((peer, frame) => inTurn(() => {
             if (!s.open.size)
-                throw new Error('This device is not connected directly.');
+                throw new MindooError('This device is not connected directly.', { kind: 'network' });
             return s.app.reply(peer, frame);
         }));
     });
@@ -344,14 +354,20 @@ function carry(from, watch, question) {
 // ---- news of the server
 /** The server says something twice a minute. */
 const SILENCE = 75_000;
-function listen(on, { from, number }) {
+/** With `live` for the messages of a database, otherwise for what is new. */
+function listen(on, { from, number, of }, live) {
+    if (of.app.call('server', []) == null)
+        throw new MindooError('no server is set', { kind: 'noServer' });
     const over = new AbortController();
     const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
     void (async () => {
         let refused;
         for (let pause = 1000; !over.signal.aborted; pause = Math.min(pause * 2, 60_000)) {
             try {
-                const address = await inTurn(() => apps.get(on)?.app.call('newsAddress', [refused]));
+                const address = await inTurn(() => {
+                    const [what, args] = live ? ['liveAddress', [live.db, refused]] : ['newsAddress', [refused]];
+                    return apps.get(on)?.app.call(what, args);
+                });
                 // The server cannot do it, or the tenant was closed.
                 if (!address)
                     return;
@@ -363,6 +379,7 @@ function listen(on, { from, number }) {
                 if (!answer.ok || !answer.body)
                     throw new Error(`HTTP ${answer.status}`);
                 const reader = answer.body.pipeThrough(new TextDecoderStream()).getReader();
+                let kind = '';
                 for (let line = '';;) {
                     const timer = setTimeout(() => quiet.abort(), SILENCE);
                     const { value, done } = await reader.read().finally(() => clearTimeout(timer));
@@ -370,9 +387,24 @@ function listen(on, { from, number }) {
                         break;
                     const lines = (line + value).split(/\r?\n/);
                     line = lines.pop();
-                    // Also at the beginning: something may have happened before.
-                    if (lines.some((l) => /^event:\s*(hello|change)\s*$/.test(l))) {
+                    const events = lines.flatMap((l) => /^event:\s*(\w+)\s*$/.exec(l)?.[1] ?? []);
+                    if (events.includes('hello'))
                         pause = 500;
+                    if (live) {
+                        for (const l of lines) {
+                            if (l === '')
+                                kind = '';
+                            else if (l.startsWith('event:'))
+                                kind = l.slice(6).trim();
+                            else if (kind === 'live' && l.startsWith('data:')) {
+                                const message = await inTurn(() => apps.get(on)?.app.call('openLive', [live.db, live.key, l.slice(5).trim()]));
+                                if (message && !over.signal.aborted)
+                                    post(from, { watch: number, message });
+                            }
+                        }
+                        // Also at the beginning: something may have happened before.
+                    }
+                    else if (events.some((e) => e === 'hello' || e === 'change')) {
                         if (!over.signal.aborted)
                             post(from, { watch: number });
                     }
@@ -537,8 +569,7 @@ async function answer(data) {
         post(from, { id, value }, value instanceof ArrayBuffer ? [value] : []);
     }
     catch (e) {
-        const panic = e instanceof WebAssembly.RuntimeError ? wasm.last_panic() : undefined;
-        const error = panic ?? (e instanceof Error ? e.message : String(e));
+        const error = problem(e);
         post(from, { id, error });
         // Nothing works any more. Another tab can start again.
         if (e instanceof WebAssembly.RuntimeError)
